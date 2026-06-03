@@ -148,7 +148,7 @@ CORS_ALLOWED_ORIGINS = [
     'http://localhost:5501',
 ]
 
-# TODO Phase 2 — Custom User Model aktivieren, sobald auth_app.User existiert:
-# AUTH_USER_MODEL = 'auth_app.User'
+# Custom User Model — muss vor der ersten Migration der auth-App aktiv sein.
+AUTH_USER_MODEL = 'auth_app.User'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
