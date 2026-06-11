@@ -15,6 +15,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from auth_app.models import User
+from profile_app.models import Profile
 
 
 class UserModelTests(TestCase):
@@ -132,6 +133,19 @@ class RegistrationEndpointTests(APITestCase):
         response = self.client.post(self.url, self.payload)
         self.assertNotIn('password', response.data)
         self.assertNotIn('repeated_password', response.data)
+
+    def test_registration_creates_profile_for_user(self):
+        """Registrierung legt automatisch ein leeres Profil an."""
+        payload = {
+            'username': 'fresh_user', 'email': 'fresh@x.de',
+            'password': 'pass12345', 'repeated_password': 'pass12345',
+            'type': 'customer',
+        }
+        response = self.client.post(reverse('registration'), payload)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(
+            Profile.objects.filter(user_id=response.data['user_id']).exists()
+        )
 
 
 class LoginEndpointTests(APITestCase):
