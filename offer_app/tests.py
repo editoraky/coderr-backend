@@ -7,11 +7,19 @@ validation, and cascade deletion.
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.urls import reverse
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 
+from rest_framework import status
+from rest_framework.authtoken.models import Token
+from rest_framework.test import APITestCase
+
 from offer_app.models import Offer, OfferDetail
+from profile_app.models import Profile
+
+User = get_user_model()
 
 
 def create_business_user():
@@ -153,3 +161,152 @@ class OfferDetailModelTest(TestCase):
         create_detail(self.offer)
         self.offer.delete()
         self.assertEqual(OfferDetail.objects.count(), 0)
+
+
+class OfferReadEndpointTests(APITestCase):
+    def setUp(self):
+        self.business_user = User.objects.create_user(
+            username="biz", password="pass1234", type="business"
+        )
+        Profile.objects.create(
+            user=self.business_user, first_name="John", last_name="Doe"
+        )
+        self.token = Token.objects.create(user=self.business_user)
+
+        self.offer = Offer.objects.create(
+            user=self.business_user,
+            title="Website Design",
+            description="Professionelles Website-Design",
+        )
+        self.detail_basic = OfferDetail.objects.create(
+            offer=self.offer, title="Basic", revisions=2,
+            delivery_time_in_days=7, price=100,
+            features=["Logo"], offer_type="basic",
+        )
+        OfferDetail.objects.create(
+            offer=self.offer, title="Standard", revisions=5,
+            delivery_time_in_days=10, price=200,
+            features=["Logo", "Visitenkarte"], offer_type="standard",
+        )
+        OfferDetail.objects.create(
+            offer=self.offer, title="Premium", revisions=10,
+            delivery_time_in_days=5, price=500,
+            features=["Logo", "Visitenkarte", "Flyer"], offer_type="premium",
+        )
+
+    def authenticate(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token.key}")
+
+    # --- GET /api/offers/ (Liste, öffentlich) ---
+
+    def test_list_offers_anonymous_returns_200(self):
+        response = self.client.get(reverse("offer-list"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_list_offers_is_paginated(self):
+        response = self.client.get(reverse("offer-list"))
+        for key in ("count", "next", "previous", "results"):
+            self.assertIn(key, response.data)
+
+    def test_list_offers_result_has_expected_fields(self):
+        response = self.client.get(reverse("offer-list"))
+        expected = {
+            "id", "user", "title", "image", "description",
+            "created_at", "updated_at", "details",
+            "min_price", "min_delivery_time", "user_details",
+        }
+        self.assertEqual(set(response.data["results"][0].keys()), expected)
+
+    def test_list_offers_details_are_id_url_links(self):
+        response = self.client.get(reverse("offer-list"))
+        detail = response.data["results"][0]["details"][0]
+        self.assertEqual(set(detail.keys()), {"id", "url"})
+
+    def test_list_offers_user_details_fields(self):
+        response = self.client.get(reverse("offer-list"))
+        user_details = response.data["results"][0]["user_details"]
+        self.assertEqual(
+            set(user_details.keys()), {"first_name", "last_name", "username"}
+        )
+
+    def test_list_offers_min_price_is_minimum(self):
+        response = self.client.get(reverse("offer-list"))
+        self.assertEqual(response.data["results"][0]["min_price"], 100)
+
+    def test_list_offers_min_delivery_time_is_minimum(self):
+        response = self.client.get(reverse("offer-list"))
+        self.assertEqual(response.data["results"][0]["min_delivery_time"], 5)
+
+    def test_list_offers_default_page_size_is_six(self):
+        for index in range(7):
+            Offer.objects.create(
+                user=self.business_user, title=f"Extra {index}", description="x"
+            )
+        response = self.client.get(reverse("offer-list"))
+        self.assertEqual(len(response.data["results"]), 6)
+        self.assertIsNotNone(response.data["next"])
+
+    # --- GET /api/offers/{id}/ (Detail, Login nötig) ---
+
+    def test_retrieve_offer_authenticated_returns_200(self):
+        self.authenticate()
+        response = self.client.get(
+            reverse("offer-detail", kwargs={"pk": self.offer.pk})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_retrieve_offer_anonymous_returns_401(self):
+        response = self.client.get(
+            reverse("offer-detail", kwargs={"pk": self.offer.pk})
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_retrieve_offer_has_expected_fields(self):
+        self.authenticate()
+        response = self.client.get(
+            reverse("offer-detail", kwargs={"pk": self.offer.pk})
+        )
+        expected = {
+            "id", "user", "title", "image", "description",
+            "created_at", "updated_at", "details",
+            "min_price", "min_delivery_time",
+        }
+        self.assertEqual(set(response.data.keys()), expected)
+
+    def test_retrieve_offer_not_found_returns_404(self):
+        self.authenticate()
+        response = self.client.get(reverse("offer-detail", kwargs={"pk": 9999}))
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    # --- GET /api/offerdetails/{id}/ (Login nötig) ---
+
+    def test_retrieve_offerdetail_authenticated_returns_200(self):
+        self.authenticate()
+        response = self.client.get(
+            reverse("offerdetail-detail", kwargs={"pk": self.detail_basic.pk})
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_retrieve_offerdetail_anonymous_returns_401(self):
+        response = self.client.get(
+            reverse("offerdetail-detail", kwargs={"pk": self.detail_basic.pk})
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_retrieve_offerdetail_has_expected_fields(self):
+        self.authenticate()
+        response = self.client.get(
+            reverse("offerdetail-detail", kwargs={"pk": self.detail_basic.pk})
+        )
+        expected = {
+            "id", "title", "revisions", "delivery_time_in_days",
+            "price", "features", "offer_type",
+        }
+        self.assertEqual(set(response.data.keys()), expected)
+
+    def test_retrieve_offerdetail_not_found_returns_404(self):
+        self.authenticate()
+        response = self.client.get(
+            reverse("offerdetail-detail", kwargs={"pk": 9999})
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
