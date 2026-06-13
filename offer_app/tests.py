@@ -310,3 +310,90 @@ class OfferReadEndpointTests(APITestCase):
             reverse("offerdetail-detail", kwargs={"pk": 9999})
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class OfferFilterEndpointTests(APITestCase):
+    def setUp(self):
+        self.creator_a = User.objects.create_user(
+            username="creator_a", password="pass1234", type="business"
+        )
+        Profile.objects.create(
+            user=self.creator_a, first_name="Anna", last_name="Alpha"
+        )
+        self.creator_b = User.objects.create_user(
+            username="creator_b", password="pass1234", type="business"
+        )
+        Profile.objects.create(
+            user=self.creator_b, first_name="Bert", last_name="Beta"
+        )
+        self.offer_web = self._make_offer(
+            self.creator_a, "Website Design Paket",
+            "Professionelles Webdesign", price=100, delivery=7,
+        )
+        self.offer_seo = self._make_offer(
+            self.creator_a, "SEO Optimierung",
+            "Suchmaschinen Ranking", price=50, delivery=14,
+        )
+        self.offer_logo = self._make_offer(
+            self.creator_b, "Logo Design",
+            "Markenidentitaet", price=300, delivery=3,
+        )
+
+    def _make_offer(self, owner, title, description, price, delivery):
+        offer = Offer.objects.create(
+            user=owner, title=title, description=description
+        )
+        OfferDetail.objects.create(
+            offer=offer, title="Basic", revisions=1,
+            delivery_time_in_days=delivery, price=price,
+            features=["x"], offer_type="basic",
+        )
+        return offer
+
+    def test_filter_creator_id_returns_only_that_creator(self):
+        response = self.client.get(
+            reverse("offer-list"), {"creator_id": self.creator_a.id}
+        )
+        user_ids = {o["user"] for o in response.data["results"]}
+        self.assertEqual(response.data["count"], 2)
+        self.assertEqual(user_ids, {self.creator_a.id})
+
+    def test_filter_min_price_returns_offers_at_or_above(self):
+        response = self.client.get(reverse("offer-list"), {"min_price": 100})
+        self.assertEqual(response.data["count"], 2)
+        for offer in response.data["results"]:
+            self.assertGreaterEqual(offer["min_price"], 100)
+
+    def test_filter_max_delivery_time_returns_offers_at_or_below(self):
+        response = self.client.get(
+            reverse("offer-list"), {"max_delivery_time": 7}
+        )
+        self.assertEqual(response.data["count"], 2)
+        for offer in response.data["results"]:
+            self.assertLessEqual(offer["min_delivery_time"], 7)
+
+    def test_search_matches_title(self):
+        response = self.client.get(reverse("offer-list"), {"search": "Logo"})
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["id"], self.offer_logo.id)
+
+    def test_search_matches_description(self):
+        response = self.client.get(
+            reverse("offer-list"), {"search": "Suchmaschinen"}
+        )
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["id"], self.offer_seo.id)
+
+    def test_ordering_by_min_price_ascending(self):
+        response = self.client.get(
+            reverse("offer-list"), {"ordering": "min_price"}
+        )
+        prices = [offer["min_price"] for offer in response.data["results"]]
+        self.assertEqual(prices, sorted(prices))
+
+    def test_ordering_by_min_price_descending(self):
+        response = self.client.get(
+            reverse("offer-list"), {"ordering": "-min_price"}
+        )
+        prices = [offer["min_price"] for offer in response.data["results"]]
+        self.assertEqual(prices, sorted(prices, reverse=True))

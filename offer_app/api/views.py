@@ -10,12 +10,16 @@ from offer_app.api.serializers import (
     OfferListSerializer,
     OfferRetrieveSerializer,
 )
+from offer_app.api.filters import OfferFilter
 
 
 class OfferViewSet(viewsets.ReadOnlyModelViewSet):
     """List offers (public) and retrieve a single offer (auth required)."""
 
     pagination_class = OfferPagination
+    filterset_class = OfferFilter
+    search_fields = ["title", "description"]
+    ordering_fields = ["updated_at", "min_price"]
 
     def get_queryset(self):
         return (
