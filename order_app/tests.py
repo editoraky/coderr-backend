@@ -14,6 +14,7 @@ from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
 
+from offer_app.models import Offer, OfferDetail
 from order_app.models import Order
 
 User = get_user_model()
@@ -205,3 +206,133 @@ class OrderListEndpointTests(APITestCase):
             'title', 'updated_at',
         }
         self.assertEqual(set(response.data[0].keys()), expected)
+
+
+class OrderCreateEndpointTests(APITestCase):
+    """Tests für POST /api/orders/ (Sub-Phase 6.2, Schreib-Pfad, Snapshot).
+
+    Deckt ab: 201 Happy-Path, Snapshot der OfferDetail-Felder, abgeleitete
+    customer_user/business_user/status, 401 anonym, 403 (kein customer),
+    400 (offer_detail_id fehlt/kein Integer), 404 (gueltige id, kein Datensatz).
+    """
+
+    def setUp(self):
+        self.url = reverse('order-list')
+        self.customer, self.customer_token = self._create_user('cust', 'customer')
+        self.business, self.business_token = self._create_user('biz', 'business')
+        self.offer = Offer.objects.create(
+            user=self.business, title='Logo Design',
+            description='Ein Logo-Paket.',
+        )
+        self.offer_detail = OfferDetail.objects.create(
+            offer=self.offer, title='Basic Design', revisions=3,
+            delivery_time_in_days=5, price=150,
+            features=['Logo Design', 'Visitenkarten'], offer_type='basic',
+        )
+
+    def _create_user(self, username, user_type):
+        """Erstellt einen User mit type und liefert (user, token)."""
+        user = User.objects.create_user(
+            username=username, email=f'{username}@coderr.de',
+            password='pass1234', type=user_type,
+        )
+        return user, Token.objects.create(user=user)
+
+    def _authenticate(self, token):
+        """Setzt den Token-Header fuer den Test-Client."""
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + token.key)
+
+    def test_create_order_as_customer_returns_201(self):
+        self._authenticate(self.customer_token)
+        response = self.client.post(
+            self.url, {'offer_detail_id': self.offer_detail.id}, format='json'
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_create_order_persists_one_row(self):
+        self._authenticate(self.customer_token)
+        self.client.post(
+            self.url, {'offer_detail_id': self.offer_detail.id}, format='json'
+        )
+        self.assertEqual(Order.objects.count(), 1)
+
+    def test_create_order_response_has_twelve_fields(self):
+        self._authenticate(self.customer_token)
+        response = self.client.post(
+            self.url, {'offer_detail_id': self.offer_detail.id}, format='json'
+        )
+        expected = {
+            'id', 'customer_user', 'business_user', 'title', 'revisions',
+            'delivery_time_in_days', 'price', 'features', 'offer_type',
+            'status', 'created_at', 'updated_at',
+        }
+        self.assertEqual(set(response.data.keys()), expected)
+
+    def test_create_order_snapshots_offer_detail_fields(self):
+        self._authenticate(self.customer_token)
+        response = self.client.post(
+            self.url, {'offer_detail_id': self.offer_detail.id}, format='json'
+        )
+        self.assertEqual(response.data['title'], self.offer_detail.title)
+        self.assertEqual(response.data['revisions'], self.offer_detail.revisions)
+        self.assertEqual(
+            response.data['delivery_time_in_days'],
+            self.offer_detail.delivery_time_in_days,
+        )
+        self.assertEqual(response.data['price'], self.offer_detail.price)
+        self.assertEqual(response.data['features'], self.offer_detail.features)
+        self.assertEqual(response.data['offer_type'], self.offer_detail.offer_type)
+
+    def test_create_order_derives_business_user_from_offer(self):
+        self._authenticate(self.customer_token)
+        response = self.client.post(
+            self.url, {'offer_detail_id': self.offer_detail.id}, format='json'
+        )
+        self.assertEqual(response.data['business_user'], self.business.id)
+
+    def test_create_order_sets_customer_user_from_request(self):
+        self._authenticate(self.customer_token)
+        response = self.client.post(
+            self.url, {'offer_detail_id': self.offer_detail.id}, format='json'
+        )
+        self.assertEqual(response.data['customer_user'], self.customer.id)
+
+    def test_create_order_sets_status_in_progress(self):
+        self._authenticate(self.customer_token)
+        response = self.client.post(
+            self.url, {'offer_detail_id': self.offer_detail.id}, format='json'
+        )
+        self.assertEqual(response.data['status'], 'in_progress')
+
+    def test_create_order_anonymous_returns_401(self):
+        self.client.credentials()
+        response = self.client.post(
+            self.url, {'offer_detail_id': self.offer_detail.id}, format='json'
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_create_order_as_business_returns_403(self):
+        self._authenticate(self.business_token)
+        response = self.client.post(
+            self.url, {'offer_detail_id': self.offer_detail.id}, format='json'
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_create_order_missing_offer_detail_id_returns_400(self):
+        self._authenticate(self.customer_token)
+        response = self.client.post(self.url, {}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_create_order_non_integer_offer_detail_id_returns_400(self):
+        self._authenticate(self.customer_token)
+        response = self.client.post(
+            self.url, {'offer_detail_id': 'abc'}, format='json'
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_create_order_unknown_offer_detail_id_returns_404(self):
+        self._authenticate(self.customer_token)
+        response = self.client.post(
+            self.url, {'offer_detail_id': 99999}, format='json'
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
