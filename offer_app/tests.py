@@ -4,6 +4,7 @@ Covers field defaults, the 1:n relationship, the composite unique
 constraint on (offer, offer_type), JSON and Decimal storage, choices
 validation, and cascade deletion.
 """
+import copy
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -397,3 +398,138 @@ class OfferFilterEndpointTests(APITestCase):
         )
         prices = [offer["min_price"] for offer in response.data["results"]]
         self.assertEqual(prices, sorted(prices, reverse=True))
+
+
+VALID_OFFER_PAYLOAD = {
+    'title': 'Grafikdesign-Paket',
+    'image': None,
+    'description': 'Ein umfassendes Grafikdesign-Paket.',
+    'details': [
+        {
+            'title': 'Basic Design', 'revisions': 2,
+            'delivery_time_in_days': 5, 'price': 100,
+            'features': ['Logo Design', 'Visitenkarte'],
+            'offer_type': 'basic',
+        },
+        {
+            'title': 'Standard Design', 'revisions': 5,
+            'delivery_time_in_days': 7, 'price': 200,
+            'features': ['Logo Design', 'Visitenkarte', 'Briefpapier'],
+            'offer_type': 'standard',
+        },
+        {
+            'title': 'Premium Design', 'revisions': 10,
+            'delivery_time_in_days': 10, 'price': 500,
+            'features': ['Logo', 'Visitenkarte', 'Briefpapier', 'Flyer'],
+            'offer_type': 'premium',
+        },
+    ],
+}
+
+
+class OfferCreateEndpointTests(APITestCase):
+    """Tests für POST /api/offers/ (Schreib-Pfad, Sub-Phase 5.3).
+
+    Deckt ab: 201 Happy-Path mit Antwort-Form und DB-Persistenz,
+    serverseitig gesetzter User, erlaubtes revisions=-1, 400 bei
+    falscher Detail-Anzahl und fehlenden Pflichtfeldern, sowie die
+    Rollen-Gates 401 (anonym) und 403 (kein business).
+    """
+
+    def setUp(self):
+        self.business_user, self.business_token = self._create_user('biz_user', 'business')
+        self.customer_user, self.customer_token = self._create_user('cust_user', 'customer')
+        self.url = reverse('offer-list')
+        self.valid_payload = copy.deepcopy(VALID_OFFER_PAYLOAD)
+
+    def _create_user(self, username, user_type):
+        """Erstellt einen User mit gegebenem type und liefert (user, token).
+
+        ANNAHME: `type` ist ein Feld auf dem User-Modell (ER-Korrektur
+        Session 003). Liegt `type` bei dir nur auf dem Profil, hier anpassen.
+        """
+        user = User.objects.create_user(
+            username=username, email=f'{username}@coderr.de',
+            password='pass1234', type=user_type,
+        )
+        return user, Token.objects.create(user=user)
+
+    def _authenticate(self, token):
+        """Setzt den Token-Header für den Test-Client."""
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + token.key)
+
+    def test_create_offer_as_business_returns_201_and_full_shape(self):
+        self._authenticate(self.business_token)
+        response = self.client.post(self.url, self.valid_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        expected_keys = {'id', 'title', 'image', 'description', 'details'}
+        self.assertEqual(set(response.data.keys()), expected_keys)
+        self.assertEqual(len(response.data['details']), 3)
+
+    def test_create_offer_persists_one_offer_and_three_details(self):
+        self._authenticate(self.business_token)
+        response = self.client.post(self.url, self.valid_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Offer.objects.count(), 1)
+        self.assertEqual(OfferDetail.objects.count(), 3)
+
+    def test_created_detail_has_seven_fields(self):
+        self._authenticate(self.business_token)
+        response = self.client.post(self.url, self.valid_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        detail_keys = {
+            'id', 'title', 'revisions', 'delivery_time_in_days',
+            'price', 'features', 'offer_type',
+        }
+        self.assertEqual(set(response.data['details'][0].keys()), detail_keys)
+
+    def test_create_offer_sets_user_from_request_not_body(self):
+        self._authenticate(self.business_token)
+        response = self.client.post(self.url, self.valid_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        offer = Offer.objects.get()
+        self.assertEqual(offer.user, self.business_user)
+
+    def test_create_offer_allows_revisions_minus_one(self):
+        self._authenticate(self.business_token)
+        self.valid_payload['details'][0]['revisions'] = -1
+        response = self.client.post(self.url, self.valid_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_create_offer_with_two_details_returns_400(self):
+        self._authenticate(self.business_token)
+        self.valid_payload['details'] = self.valid_payload['details'][:2]
+        response = self.client.post(self.url, self.valid_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Offer.objects.count(), 0)
+
+    def test_create_offer_with_four_details_returns_400(self):
+        self._authenticate(self.business_token)
+        self.valid_payload['details'].append(self.valid_payload['details'][0])
+        response = self.client.post(self.url, self.valid_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Offer.objects.count(), 0)
+
+    def test_create_offer_without_title_returns_400(self):
+        self._authenticate(self.business_token)
+        del self.valid_payload['title']
+        response = self.client.post(self.url, self.valid_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_create_offer_with_detail_missing_price_returns_400(self):
+        self._authenticate(self.business_token)
+        del self.valid_payload['details'][0]['price']
+        response = self.client.post(self.url, self.valid_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_create_offer_anonymous_returns_401(self):
+        self.client.credentials()
+        response = self.client.post(self.url, self.valid_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(Offer.objects.count(), 0)
+
+    def test_create_offer_as_customer_returns_403(self):
+        self._authenticate(self.customer_token)
+        response = self.client.post(self.url, self.valid_payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Offer.objects.count(), 0)

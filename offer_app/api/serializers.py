@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from rest_framework import serializers
 
 from offer_app.models import Offer, OfferDetail
@@ -63,3 +64,33 @@ class OfferListSerializer(OfferRetrieveSerializer):
 
     class Meta(OfferRetrieveSerializer.Meta):
         fields = OfferRetrieveSerializer.Meta.fields + ["user_details"]
+
+
+class OfferCreateUpdateSerializer(serializers.ModelSerializer):
+    """Serialisiert das Anlegen eines Offers samt seiner drei Details.
+
+    Nimmt im Request genau drei verschachtelte Details entgegen und legt
+    sie zusammen mit dem Offer in einer Transaktion an (atomar). Die
+    Antwort enthält das Offer mit allen drei Details als vollen Objekten.
+    """
+
+    details = OfferDetailSerializer(many=True)
+
+    class Meta:
+        model = Offer
+        fields = ['id', 'title', 'image', 'description', 'details']
+
+    def validate_details(self, value):
+        """Erzwingt beim Anlegen genau drei Details (Doku: 'muss 3 enthalten')."""
+        if len(value) != 3:
+            raise serializers.ValidationError('Ein Offer muss genau 3 Details enthalten.')
+        return value
+
+    def create(self, validated_data):
+        """Legt Offer und seine drei Details in einer Transaktion an."""
+        details_data = validated_data.pop('details')
+        with transaction.atomic():
+            offer = Offer.objects.create(**validated_data)
+            for detail_data in details_data:
+                OfferDetail.objects.create(offer=offer, **detail_data)
+        return offer

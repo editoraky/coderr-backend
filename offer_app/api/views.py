@@ -1,7 +1,7 @@
 from django.db.models import Min
-from rest_framework import viewsets
 from rest_framework.generics import RetrieveAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.viewsets import ModelViewSet
 
 from offer_app.models import Offer, OfferDetail
 from offer_app.api.pagination import OfferPagination
@@ -9,12 +9,14 @@ from offer_app.api.serializers import (
     OfferDetailSerializer,
     OfferListSerializer,
     OfferRetrieveSerializer,
+    OfferCreateUpdateSerializer,
 )
 from offer_app.api.filters import OfferFilter
+from offer_app.api.permissions import IsBusinessUser
 
 
-class OfferViewSet(viewsets.ReadOnlyModelViewSet):
-    """List offers (public) and retrieve a single offer (auth required)."""
+class OfferViewSet(ModelViewSet):
+    """Offer-Endpoints: öffentliche Liste, Retrieve (auth), Create (nur business)."""
 
     pagination_class = OfferPagination
     filterset_class = OfferFilter
@@ -33,14 +35,21 @@ class OfferViewSet(viewsets.ReadOnlyModelViewSet):
         )
 
     def get_serializer_class(self):
-        if self.action == "retrieve":
+        if self.action == 'retrieve':
             return OfferRetrieveSerializer
+        if self.action in ['create', 'update', 'partial_update']:
+            return OfferCreateUpdateSerializer
         return OfferListSerializer
 
     def get_permissions(self):
-        if self.action == "list":
+        if self.action == 'list':
             return [AllowAny()]
+        if self.action == 'create':
+            return [IsBusinessUser()]
         return [IsAuthenticated()]
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
 
 
 class OfferDetailRetrieveView(RetrieveAPIView):
