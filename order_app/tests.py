@@ -5,12 +5,19 @@ their distinct reverse relations, the status default and choices
 validation, JSON and Decimal storage, and cascade deletion.
 """
 from decimal import Decimal
-
+from django.urls import reverse
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
+from rest_framework import status
+from rest_framework.authtoken.models import Token
+from rest_framework.test import APITestCase
+
 from order_app.models import Order
+
+User = get_user_model()
+
 
 
 def create_users():
@@ -113,3 +120,88 @@ class OrderModelTest(TestCase):
         """Deleting the business deletes the order (on_delete=CASCADE)."""
         self.business.delete()
         self.assertEqual(Order.objects.count(), 0)
+
+
+class OrderListEndpointTests(APITestCase):
+    """Tests für GET /api/orders/ (Sub-Phase 6.1, Lese-Pfad).
+
+    Deckt ab: 401 anonym, Rollen-Queryset (Kunde sieht eigene, Business
+    sieht seine, Unbeteiligte keine), flaches Array (nicht paginiert),
+    sowie die 12 Order-Felder.
+    """
+
+    def setUp(self):
+        self.customer, self.customer_token = self._create_user('cust', 'customer')
+        self.business, self.business_token = self._create_user('biz', 'business')
+        self.other, self.other_token = self._create_user('other_cust', 'customer')
+        self.uninvolved, self.uninvolved_token = self._create_user('nobody', 'customer')
+        self.order_a = self._create_order(self.customer, self.business)
+        self.order_b = self._create_order(self.other, self.business)
+        self.url = reverse('order-list')
+
+    def _create_user(self, username, user_type):
+        """Erstellt einen User mit type und liefert (user, token)."""
+        user = User.objects.create_user(
+            username=username, email=f'{username}@coderr.de',
+            password='pass1234', type=user_type,
+        )
+        return user, Token.objects.create(user=user)
+
+    def _create_order(self, customer, business):
+        """Legt eine Order an (Snapshot-Felder fest, Status in_progress).
+
+        ANNAHME (aus Doku-Feldern + Memory): Order hat customer_user,
+        business_user, title, revisions, delivery_time_in_days, price,
+        features, offer_type, status. Falls ein Feldname abweicht, hier anpassen.
+        """
+        return Order.objects.create(
+            customer_user=customer, business_user=business,
+            title='Logo Design', revisions=3, delivery_time_in_days=5,
+            price=150, features=['Logo', 'Visitenkarten'],
+            offer_type='basic', status='in_progress',
+        )
+
+    def _authenticate(self, token):
+        """Setzt den Token-Header fuer den Test-Client."""
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + token.key)
+
+    def test_list_requires_authentication(self):
+        self.client.credentials()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_list_as_customer_returns_only_own_orders(self):
+        self._authenticate(self.customer_token)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]['customer_user'], self.customer.id)
+
+    def test_list_as_business_returns_orders_where_business(self):
+        self._authenticate(self.business_token)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 2)
+
+    def test_list_uninvolved_user_sees_no_orders(self):
+        self._authenticate(self.uninvolved_token)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 0)
+
+    def test_list_is_not_paginated(self):
+        self._authenticate(self.business_token)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIsInstance(response.data, list)
+
+    def test_order_has_twelve_fields(self):
+        self._authenticate(self.customer_token)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        expected = {
+            'business_user', 'created_at', 'customer_user', 'delivery_time_in_days',
+            'features', 'id', 'offer_type', 'price', 'revisions', 'status',
+            'title', 'updated_at',
+        }
+        self.assertEqual(set(response.data[0].keys()), expected)
