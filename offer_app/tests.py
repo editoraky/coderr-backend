@@ -533,3 +533,118 @@ class OfferCreateEndpointTests(APITestCase):
         response = self.client.post(self.url, self.valid_payload, format='json')
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(Offer.objects.count(), 0)
+
+
+class OfferUpdateDeleteEndpointTests(APITestCase):
+    """Tests für PATCH und DELETE /api/offers/{id}/ (Sub-Phase 5.4).
+
+    Deckt ab: PATCH durch Eigentuemer (Felder + Detail-Update ueber
+    offer_type, IDs unveraendert), volle Antwort-Form, sowie die Gates
+    401 (anonym) / 403 (fremd) / 404 (unbekannt) fuer PATCH und DELETE.
+    """
+
+    def setUp(self):
+        self.owner, self.owner_token = self._create_user('owner_biz', 'business')
+        self.other, self.other_token = self._create_user('other_biz', 'business')
+        self.offer = self._create_offer_with_details(self.owner)
+        self.url = reverse('offer-detail', args=[self.offer.id])
+
+    def _create_user(self, username, user_type):
+        """Erstellt einen User mit type und liefert (user, token)."""
+        user = User.objects.create_user(
+            username=username, email=f'{username}@coderr.de',
+            password='pass1234', type=user_type,
+        )
+        return user, Token.objects.create(user=user)
+
+    def _create_offer_with_details(self, owner):
+        """Legt ein Offer mit 3 Details (basic/standard/premium) fuer owner an."""
+        offer = Offer.objects.create(
+            user=owner, title='Original', description='Original desc', image=None,
+        )
+        for offer_type, price in [('basic', 100), ('standard', 200), ('premium', 300)]:
+            OfferDetail.objects.create(
+                offer=offer, title=offer_type, revisions=1, delivery_time_in_days=5,
+                price=price, features=['feature'], offer_type=offer_type,
+            )
+        return offer
+
+    def _authenticate(self, token):
+        """Setzt den Token-Header fuer den Test-Client."""
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + token.key)
+
+    # --- PATCH ---
+
+    def test_patch_title_as_owner_returns_200(self):
+        self._authenticate(self.owner_token)
+        response = self.client.patch(self.url, {'title': 'Neuer Titel'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.offer.refresh_from_db()
+        self.assertEqual(self.offer.title, 'Neuer Titel')
+
+    def test_patch_response_has_full_offer_shape(self):
+        self._authenticate(self.owner_token)
+        response = self.client.patch(self.url, {'title': 'X'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        expected_keys = {'id', 'title', 'image', 'description', 'details'}
+        self.assertEqual(set(response.data.keys()), expected_keys)
+        self.assertEqual(len(response.data['details']), 3)
+
+    def test_patch_single_detail_updates_in_place_by_offer_type(self):
+        self._authenticate(self.owner_token)
+        basic_before = OfferDetail.objects.get(offer=self.offer, offer_type='basic')
+        payload = {'details': [{
+            'title': 'Basic neu', 'revisions': 9, 'delivery_time_in_days': 4,
+            'price': 999, 'features': ['x'], 'offer_type': 'basic',
+        }]}
+        response = self.client.patch(self.url, payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(OfferDetail.objects.filter(offer=self.offer).count(), 3)
+        basic_after = OfferDetail.objects.get(offer=self.offer, offer_type='basic')
+        self.assertEqual(basic_after.id, basic_before.id)
+        self.assertEqual(basic_after.price, 999)
+        standard = OfferDetail.objects.get(offer=self.offer, offer_type='standard')
+        self.assertEqual(standard.price, 200)
+
+    def test_patch_anonymous_returns_401(self):
+        self.client.credentials()
+        response = self.client.patch(self.url, {'title': 'X'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_patch_as_non_owner_returns_403(self):
+        self._authenticate(self.other_token)
+        response = self.client.patch(self.url, {'title': 'Hack'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.offer.refresh_from_db()
+        self.assertEqual(self.offer.title, 'Original')
+
+    def test_patch_unknown_offer_returns_404(self):
+        self._authenticate(self.owner_token)
+        url = reverse('offer-detail', args=[999999])
+        response = self.client.patch(url, {'title': 'X'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    # --- DELETE ---
+
+    def test_delete_as_owner_returns_204(self):
+        self._authenticate(self.owner_token)
+        response = self.client.delete(self.url)
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Offer.objects.filter(id=self.offer.id).exists())
+
+    def test_delete_as_non_owner_returns_403(self):
+        self._authenticate(self.other_token)
+        response = self.client.delete(self.url)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(Offer.objects.filter(id=self.offer.id).exists())
+
+    def test_delete_anonymous_returns_401(self):
+        self.client.credentials()
+        response = self.client.delete(self.url)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_delete_unknown_offer_returns_404(self):
+        self._authenticate(self.owner_token)
+        url = reverse('offer-detail', args=[999999])
+        response = self.client.delete(url)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

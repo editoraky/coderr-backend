@@ -12,7 +12,7 @@ from offer_app.api.serializers import (
     OfferCreateUpdateSerializer,
 )
 from offer_app.api.filters import OfferFilter
-from offer_app.api.permissions import IsBusinessUser
+from offer_app.api.permissions import IsBusinessUser, IsOwner
 
 
 class OfferViewSet(ModelViewSet):
@@ -46,6 +46,8 @@ class OfferViewSet(ModelViewSet):
             return [AllowAny()]
         if self.action == 'create':
             return [IsBusinessUser()]
+        if self.action in ['update', 'partial_update', 'destroy']:
+            return [IsAuthenticated(), IsOwner()]
         return [IsAuthenticated()]
 
     def perform_create(self, serializer):

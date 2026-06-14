@@ -81,8 +81,8 @@ class OfferCreateUpdateSerializer(serializers.ModelSerializer):
         fields = ['id', 'title', 'image', 'description', 'details']
 
     def validate_details(self, value):
-        """Erzwingt beim Anlegen genau drei Details (Doku: 'muss 3 enthalten')."""
-        if len(value) != 3:
+        """Erzwingt NUR beim Anlegen genau 3 Details (PATCH darf weniger schicken)."""
+        if self.instance is None and len(value) != 3:
             raise serializers.ValidationError('Ein Offer muss genau 3 Details enthalten.')
         return value
 
@@ -94,3 +94,24 @@ class OfferCreateUpdateSerializer(serializers.ModelSerializer):
             for detail_data in details_data:
                 OfferDetail.objects.create(offer=offer, **detail_data)
         return offer
+
+    def update(self, instance, validated_data):
+        """Aktualisiert Offer-Felder und – falls vorhanden – die passenden Details."""
+        details_data = validated_data.pop('details', None)
+        self._apply_fields(instance, validated_data)
+        instance.save()
+        if details_data is not None:
+            self._update_details(instance, details_data)
+        return instance
+
+    def _apply_fields(self, obj, data):
+        """Setzt die uebergebenen Felder auf dem Objekt (ohne zu speichern)."""
+        for attr, value in data.items():
+            setattr(obj, attr, value)
+
+    def _update_details(self, offer, details_data):
+        """Aktualisiert je Detail das Bestands-Detail mit gleichem offer_type (in place)."""
+        for detail_data in details_data:
+            detail = offer.details.get(offer_type=detail_data['offer_type'])
+            self._apply_fields(detail, detail_data)
+            detail.save()
