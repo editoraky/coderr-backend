@@ -327,3 +327,122 @@ class OrderCreateEndpointTests(OrderEndpointTestBase):
             self.url, {'offer_detail_id': 99999}, format='json'
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class OrderStatusUpdateEndpointTests(OrderEndpointTestBase):
+    """Tests für PATCH und DELETE /api/orders/{id}/ (Sub-Phase 6.3).
+
+    PATCH (Status-Update): 200 Happy-Path, persistierter Status, 12 Felder,
+    Snapshot-Felder unverändert, 401 anonym, 403 (Kunde / fremder Business),
+    400 (ungültiger Status / Fremdfeld), 404 unbekannt, 405 (PUT verboten).
+    DELETE: 204 (Admin), Order entfernt, 401 anonym, 403 (kein Staff),
+    404 unbekannt.
+    """
+
+    def setUp(self):
+        self.customer, self.customer_token = self._create_user('cust', 'customer')
+        self.business, self.business_token = self._create_user('biz', 'business')
+        self.other_business, self.other_business_token = self._create_user(
+            'biz2', 'business'
+        )
+        self.admin, self.admin_token = self._create_user('admin', 'customer')
+        self.admin.is_staff = True
+        self.admin.save()
+        self.order = create_order(self.customer, self.business)
+        self.url = reverse('order-detail', args=[self.order.id])
+
+    # --- PATCH ---
+
+    def test_patch_status_as_business_returns_200(self):
+        self._authenticate(self.business_token)
+        response = self.client.patch(self.url, {'status': 'completed'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_patch_persists_new_status(self):
+        self._authenticate(self.business_token)
+        self.client.patch(self.url, {'status': 'completed'}, format='json')
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, 'completed')
+
+    def test_patch_response_has_twelve_fields(self):
+        self._authenticate(self.business_token)
+        response = self.client.patch(self.url, {'status': 'completed'}, format='json')
+        expected = {
+            'id', 'customer_user', 'business_user', 'title', 'revisions',
+            'delivery_time_in_days', 'price', 'features', 'offer_type',
+            'status', 'created_at', 'updated_at',
+        }
+        self.assertEqual(set(response.data.keys()), expected)
+
+    def test_patch_does_not_change_snapshot_fields(self):
+        self._authenticate(self.business_token)
+        self.client.patch(self.url, {'status': 'completed'}, format='json')
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.title, 'Logo Design')
+        self.assertEqual(self.order.price, Decimal('150.00'))
+
+    def test_patch_anonymous_returns_401(self):
+        self.client.credentials()
+        response = self.client.patch(self.url, {'status': 'completed'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_patch_as_customer_returns_403(self):
+        self._authenticate(self.customer_token)
+        response = self.client.patch(self.url, {'status': 'completed'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_patch_as_other_business_returns_403(self):
+        self._authenticate(self.other_business_token)
+        response = self.client.patch(self.url, {'status': 'completed'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_patch_invalid_status_returns_400(self):
+        self._authenticate(self.business_token)
+        response = self.client.patch(self.url, {'status': 'shipped'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_patch_foreign_field_returns_400(self):
+        self._authenticate(self.business_token)
+        response = self.client.patch(
+            self.url, {'status': 'completed', 'price': 1}, format='json'
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_patch_unknown_order_returns_404(self):
+        self._authenticate(self.business_token)
+        url = reverse('order-detail', args=[99999])
+        response = self.client.patch(url, {'status': 'completed'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_put_is_not_allowed(self):
+        self._authenticate(self.business_token)
+        response = self.client.put(self.url, {'status': 'completed'}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+    # --- DELETE ---
+
+    def test_delete_as_admin_returns_204(self):
+        self._authenticate(self.admin_token)
+        response = self.client.delete(self.url)
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_delete_removes_order(self):
+        self._authenticate(self.admin_token)
+        self.client.delete(self.url)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_delete_anonymous_returns_401(self):
+        self.client.credentials()
+        response = self.client.delete(self.url)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_delete_as_non_admin_returns_403(self):
+        self._authenticate(self.business_token)
+        response = self.client.delete(self.url)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_delete_unknown_order_returns_404(self):
+        self._authenticate(self.admin_token)
+        url = reverse('order-detail', args=[99999])
+        response = self.client.delete(url)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

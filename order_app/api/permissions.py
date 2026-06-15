@@ -10,3 +10,10 @@ class IsCustomerUser(BasePermission):
             request.user.is_authenticated
             and request.user.type == 'customer'
         )
+
+
+class IsOrderBusinessUser(BasePermission):
+    """Erlaubt Zugriff nur dem an dieser Order beteiligten business_user."""
+
+    def has_object_permission(self, request, view, obj):
+        return obj.business_user == request.user

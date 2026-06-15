@@ -56,3 +56,16 @@ class OrderCreateSerializer(OrderSerializer):
             return OfferDetail.objects.get(pk=offer_detail_id)
         except OfferDetail.DoesNotExist:
             raise NotFound('Das angegebene Angebotsdetail wurde nicht gefunden.')
+
+
+class OrderStatusUpdateSerializer(OrderSerializer):
+    """Erlaubt ausschließlich das Aktualisieren des status-Feldes."""
+
+    def validate(self, attrs):
+        """Lehnt jedes Feld außer status ab (-> 400)."""
+        extra_fields = set(self.initial_data) - {"status"}
+        if extra_fields:
+            raise serializers.ValidationError(
+                "Nur das Feld 'status' darf aktualisiert werden."
+            )
+        return attrs
