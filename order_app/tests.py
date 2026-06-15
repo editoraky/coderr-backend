@@ -446,3 +446,84 @@ class OrderStatusUpdateEndpointTests(OrderEndpointTestBase):
         url = reverse('order-detail', args=[99999])
         response = self.client.delete(url)
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class OrderCountEndpointTests(OrderEndpointTestBase):
+    """Tests für GET /api/order-count/{id}/ und /api/completed-order-count/{id}/ (6.4).
+
+    order-count zählt in_progress, completed-order-count zählt completed -
+    je Business-User. Deckt ab: 200, korrekte Zählung, Pro-Business-Isolation,
+    401 anonym, 404 (unbekannte ID / Kunden-ID).
+    """
+
+    def setUp(self):
+        self.business, self.business_token = self._create_user('biz', 'business')
+        self.customer, self.customer_token = self._create_user('cust', 'customer')
+        self.other_business, self.other_business_token = self._create_user(
+            'biz2', 'business'
+        )
+        create_order(self.customer, self.business, status='in_progress')
+        create_order(self.customer, self.business, status='in_progress')
+        create_order(self.customer, self.business, status='completed')
+        create_order(self.customer, self.business, status='cancelled')
+        create_order(self.customer, self.other_business, status='in_progress')
+        self.count_url = reverse('order-count', args=[self.business.id])
+        self.completed_url = reverse('completed-order-count', args=[self.business.id])
+
+    # --- order-count (in_progress) ---
+
+    def test_order_count_returns_200(self):
+        self._authenticate(self.customer_token)
+        response = self.client.get(self.count_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_order_count_returns_in_progress_count(self):
+        self._authenticate(self.customer_token)
+        response = self.client.get(self.count_url)
+        self.assertEqual(response.data, {'order_count': 2})
+
+    def test_order_count_is_per_business(self):
+        self._authenticate(self.customer_token)
+        url = reverse('order-count', args=[self.other_business.id])
+        response = self.client.get(url)
+        self.assertEqual(response.data, {'order_count': 1})
+
+    def test_order_count_anonymous_returns_401(self):
+        self.client.credentials()
+        response = self.client.get(self.count_url)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_order_count_unknown_user_returns_404(self):
+        self._authenticate(self.customer_token)
+        url = reverse('order-count', args=[99999])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_order_count_customer_id_returns_404(self):
+        self._authenticate(self.customer_token)
+        url = reverse('order-count', args=[self.customer.id])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    # --- completed-order-count (completed) ---
+
+    def test_completed_order_count_returns_200(self):
+        self._authenticate(self.customer_token)
+        response = self.client.get(self.completed_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_completed_order_count_returns_completed_count(self):
+        self._authenticate(self.customer_token)
+        response = self.client.get(self.completed_url)
+        self.assertEqual(response.data, {'completed_order_count': 1})
+
+    def test_completed_order_count_anonymous_returns_401(self):
+        self.client.credentials()
+        response = self.client.get(self.completed_url)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_completed_order_count_unknown_user_returns_404(self):
+        self._authenticate(self.customer_token)
+        url = reverse('completed-order-count', args=[99999])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
