@@ -23,14 +23,13 @@ User = get_user_model()
 
 def create_users():
     """Create and return a (customer, business) user pair."""
-    user_model = get_user_model()
-    customer = user_model.objects.create_user(
+    customer = User.objects.create_user(
         username='cust',
         password='testpass123',
         email='cust@coderr.de',
         type='customer',
     )
-    business = user_model.objects.create_user(
+    business = User.objects.create_user(
         username='biz',
         password='testpass123',
         email='biz@coderr.de',
@@ -123,7 +122,23 @@ class OrderModelTest(TestCase):
         self.assertEqual(Order.objects.count(), 0)
 
 
-class OrderListEndpointTests(APITestCase):
+class OrderEndpointTestBase(APITestCase):
+    """Gemeinsame Helfer der Order-Endpoint-Tests: User mit Token + Auth-Header."""
+
+    def _create_user(self, username, user_type):
+        """Erstellt einen User mit type und liefert (user, token)."""
+        user = User.objects.create_user(
+            username=username, email=f'{username}@coderr.de',
+            password='pass1234', type=user_type,
+        )
+        return user, Token.objects.create(user=user)
+
+    def _authenticate(self, token):
+        """Setzt den Token-Header fuer den Test-Client."""
+        self.client.credentials(HTTP_AUTHORIZATION='Token ' + token.key)
+
+
+class OrderListEndpointTests(OrderEndpointTestBase):
     """Tests für GET /api/orders/ (Sub-Phase 6.1, Lese-Pfad).
 
     Deckt ab: 401 anonym, Rollen-Queryset (Kunde sieht eigene, Business
@@ -140,14 +155,6 @@ class OrderListEndpointTests(APITestCase):
         self.order_b = self._create_order(self.other, self.business)
         self.url = reverse('order-list')
 
-    def _create_user(self, username, user_type):
-        """Erstellt einen User mit type und liefert (user, token)."""
-        user = User.objects.create_user(
-            username=username, email=f'{username}@coderr.de',
-            password='pass1234', type=user_type,
-        )
-        return user, Token.objects.create(user=user)
-
     def _create_order(self, customer, business):
         """Legt eine Order an (Snapshot-Felder fest, Status in_progress).
 
@@ -161,10 +168,6 @@ class OrderListEndpointTests(APITestCase):
             price=150, features=['Logo', 'Visitenkarten'],
             offer_type='basic', status='in_progress',
         )
-
-    def _authenticate(self, token):
-        """Setzt den Token-Header fuer den Test-Client."""
-        self.client.credentials(HTTP_AUTHORIZATION='Token ' + token.key)
 
     def test_list_requires_authentication(self):
         self.client.credentials()
@@ -208,7 +211,7 @@ class OrderListEndpointTests(APITestCase):
         self.assertEqual(set(response.data[0].keys()), expected)
 
 
-class OrderCreateEndpointTests(APITestCase):
+class OrderCreateEndpointTests(OrderEndpointTestBase):
     """Tests für POST /api/orders/ (Sub-Phase 6.2, Schreib-Pfad, Snapshot).
 
     Deckt ab: 201 Happy-Path, Snapshot der OfferDetail-Felder, abgeleitete
@@ -229,18 +232,6 @@ class OrderCreateEndpointTests(APITestCase):
             delivery_time_in_days=5, price=150,
             features=['Logo Design', 'Visitenkarten'], offer_type='basic',
         )
-
-    def _create_user(self, username, user_type):
-        """Erstellt einen User mit type und liefert (user, token)."""
-        user = User.objects.create_user(
-            username=username, email=f'{username}@coderr.de',
-            password='pass1234', type=user_type,
-        )
-        return user, Token.objects.create(user=user)
-
-    def _authenticate(self, token):
-        """Setzt den Token-Header fuer den Test-Client."""
-        self.client.credentials(HTTP_AUTHORIZATION='Token ' + token.key)
 
     def test_create_order_as_customer_returns_201(self):
         self._authenticate(self.customer_token)
