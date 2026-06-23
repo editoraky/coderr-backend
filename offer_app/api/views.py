@@ -21,19 +21,19 @@ class OfferViewSet(ModelViewSet):
 
     pagination_class = OfferPagination
     filterset_class = OfferFilter
-    search_fields = ["title", "description"]
-    ordering_fields = ["updated_at", "min_price"]
+    search_fields = ['title', 'description']
+    ordering_fields = ['updated_at', 'min_price']
 
     def get_queryset(self):
         """Annotate min_price/min_delivery_time and prefetch related rows."""
         return (
             Offer.objects.annotate(
-                min_price=Min("details__price"),
-                min_delivery_time=Min("details__delivery_time_in_days"),
+                min_price=Min('details__price'),
+                min_delivery_time=Min('details__delivery_time_in_days'),
             )
-            .select_related("user__profile")
-            .prefetch_related("details")
-            .order_by("-updated_at")
+            .select_related('user__profile')
+            .prefetch_related('details')
+            .order_by('-updated_at')
         )
 
     def get_serializer_class(self):

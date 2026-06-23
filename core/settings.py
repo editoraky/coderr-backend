@@ -153,7 +153,7 @@ REST_FRAMEWORK = {
         'rest_framework.pagination.PageNumberPagination'
     ),
     'PAGE_SIZE': 6,
-    "COERCE_DECIMAL_TO_STRING": False,
+    'COERCE_DECIMAL_TO_STRING': False,
 }
 
 CORS_ALLOWED_ORIGINS = [

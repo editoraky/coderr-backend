@@ -10,12 +10,12 @@ User = get_user_model()
 class UserDetailsSerializer(serializers.ModelSerializer):
     """Compact author info for an offer (used as nested user_details)."""
 
-    first_name = serializers.CharField(source="profile.first_name")
-    last_name = serializers.CharField(source="profile.last_name")
+    first_name = serializers.CharField(source='profile.first_name')
+    last_name = serializers.CharField(source='profile.last_name')
 
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "username"]
+        fields = ['first_name', 'last_name', 'username']
 
 
 class OfferDetailSerializer(serializers.ModelSerializer):
@@ -25,19 +25,19 @@ class OfferDetailSerializer(serializers.ModelSerializer):
     class Meta:
         model = OfferDetail
         fields = [
-            "id", "title", "revisions", "delivery_time_in_days",
-            "price", "features", "offer_type",
+            'id', 'title', 'revisions', 'delivery_time_in_days',
+            'price', 'features', 'offer_type',
         ]
 
 
 class OfferDetailLinkSerializer(serializers.ModelSerializer):
     """Link entry {id, url} pointing to an OfferDetail's own endpoint."""
 
-    url = serializers.HyperlinkedIdentityField(view_name="offerdetail-detail")
+    url = serializers.HyperlinkedIdentityField(view_name='offerdetail-detail')
 
     class Meta:
         model = OfferDetail
-        fields = ["id", "url"]
+        fields = ['id', 'url']
 
 
 class OfferRetrieveSerializer(serializers.ModelSerializer):
@@ -52,19 +52,19 @@ class OfferRetrieveSerializer(serializers.ModelSerializer):
     class Meta:
         model = Offer
         fields = [
-            "id", "user", "title", "image", "description",
-            "created_at", "updated_at", "details",
-            "min_price", "min_delivery_time",
+            'id', 'user', 'title', 'image', 'description',
+            'created_at', 'updated_at', 'details',
+            'min_price', 'min_delivery_time',
         ]
 
 
 class OfferListSerializer(OfferRetrieveSerializer):
     """List shape (GET /offers/) = detail shape plus user_details."""
 
-    user_details = UserDetailsSerializer(source="user", read_only=True)
+    user_details = UserDetailsSerializer(source='user', read_only=True)
 
     class Meta(OfferRetrieveSerializer.Meta):
-        fields = OfferRetrieveSerializer.Meta.fields + ["user_details"]
+        fields = OfferRetrieveSerializer.Meta.fields + ['user_details']
 
 
 class OfferCreateUpdateSerializer(serializers.ModelSerializer):

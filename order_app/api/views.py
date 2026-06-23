@@ -24,12 +24,12 @@ class OrderViewSet(ListModelMixin, CreateModelMixin, UpdateModelMixin,
     """Order endpoints: list own orders, create (customer),
     status PATCH, admin delete."""
 
-    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
     pagination_class = None
 
     def get_queryset(self):
         """Own orders for the list, otherwise all (for detail actions)."""
-        if self.action == "list":
+        if self.action == 'list':
             user = self.request.user
             return Order.objects.filter(
                 Q(customer_user=user) | Q(business_user=user)
@@ -38,19 +38,19 @@ class OrderViewSet(ListModelMixin, CreateModelMixin, UpdateModelMixin,
 
     def get_serializer_class(self):
         """Choose the serializer per action."""
-        if self.action == "create":
+        if self.action == 'create':
             return OrderCreateSerializer
-        if self.action == "partial_update":
+        if self.action == 'partial_update':
             return OrderStatusUpdateSerializer
         return OrderSerializer
 
     def get_permissions(self):
         """Set the permissions per action."""
-        if self.action == "create":
+        if self.action == 'create':
             return [IsCustomerUser()]
-        if self.action == "partial_update":
+        if self.action == 'partial_update':
             return [IsAuthenticated(), IsOrderBusinessUser()]
-        if self.action == "destroy":
+        if self.action == 'destroy':
             return [IsAdminUser()]
         return [IsAuthenticated()]
 
@@ -66,7 +66,7 @@ class BaseBusinessOrderCountView(APIView):
     def get(self, request, business_user_id):
         """Count the business user's orders with status_value."""
         business_user = get_object_or_404(
-            User, pk=business_user_id, type="business"
+            User, pk=business_user_id, type='business'
         )
         count = Order.objects.filter(
             business_user=business_user, status=self.status_value
@@ -77,12 +77,12 @@ class BaseBusinessOrderCountView(APIView):
 class OrderCountView(BaseBusinessOrderCountView):
     """Number of in-progress orders of a business user."""
 
-    status_value = "in_progress"
-    response_key = "order_count"
+    status_value = 'in_progress'
+    response_key = 'order_count'
 
 
 class CompletedOrderCountView(BaseBusinessOrderCountView):
     """Number of completed orders of a business user."""
 
-    status_value = "completed"
-    response_key = "completed_order_count"
+    status_value = 'completed'
+    response_key = 'completed_order_count'

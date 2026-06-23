@@ -65,7 +65,7 @@ class OrderStatusUpdateSerializer(OrderSerializer):
 
     def validate(self, attrs):
         """Reject every field except status (-> 400)."""
-        extra_fields = set(self.initial_data) - {"status"}
+        extra_fields = set(self.initial_data) - {'status'}
         if extra_fields:
             raise serializers.ValidationError(
                 "Only the 'status' field may be updated."

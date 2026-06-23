@@ -25,22 +25,22 @@ class ReviewViewSet(
 
     queryset = Review.objects.all()
     pagination_class = None
-    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
     filter_backends = [DjangoFilterBackend, OrderingFilter]
     filterset_class = ReviewFilter
-    ordering_fields = ["updated_at", "rating"]
+    ordering_fields = ['updated_at', 'rating']
 
     def get_serializer_class(self):
-        if self.action == "create":
+        if self.action == 'create':
             return ReviewCreateSerializer
-        if self.action == "partial_update":
+        if self.action == 'partial_update':
             return ReviewUpdateSerializer
         return ReviewSerializer
 
     def get_permissions(self):
-        if self.action == "create":
+        if self.action == 'create':
             return [IsAuthenticated(), IsCustomerUser()]
-        if self.action in ("partial_update", "destroy"):
+        if self.action in ('partial_update', 'destroy'):
             return [IsAuthenticated(), IsReviewOwner()]
         return [IsAuthenticated()]
 
