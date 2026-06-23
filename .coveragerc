@@ -1,0 +1,11 @@
+[run]
+omit =
+    */migrations/*
+    */tests.py
+    */__init__.py
+    manage.py
+    core/asgi.py
+    core/wsgi.py
+
+[report]
+show_missing = True
