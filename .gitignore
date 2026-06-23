@@ -1,28 +1,28 @@
-# Python — Bytecode-Cache, wird beim Ausführen automatisch neu erzeugt
+# Python bytecode cache - regenerated automatically on run
 __pycache__/
 *.pyc
 
-# Virtuelle Umgebung — projektspezifisch, jeder Dev erzeugt seine eigene
+# Virtual environment - project-specific, each dev creates their own
 .venv/
 
-# Umgebungsvariablen — ENTHÄLT GEHEIMNISSE, NIEMALS COMMITTEN
+# Environment variables - CONTAINS SECRETS, NEVER COMMIT
 .env
 
-# Datenbank — laut Checkliste: "niemals auf GitHub"
+# Database - per checklist: "never on GitHub"
 db.sqlite3
 db.sqlite3-journal
 
-# Hochgeladene Medien (Profilbilder, Offer-Bilder) — gehören nicht ins Repo
+# Uploaded media (profile images, offer images) - not part of the repo
 media/
 
-# Coverage-Reports — wird bei jedem Testlauf neu erzeugt
+# Coverage reports - regenerated on every test run
 .coverage
 htmlcov/
 
-# IDE-Konfigurationen — persönliche Einstellungen, gehören nicht ins Team-Repo
+# IDE configuration - personal settings, not part of the team repo
 .idea/
 .vscode/
 
-# Betriebssystem-Müll
+# Operating-system clutter
 .DS_Store
 Thumbs.db
