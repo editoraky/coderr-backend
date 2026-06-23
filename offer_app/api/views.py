@@ -16,7 +16,8 @@ from offer_app.api.permissions import IsBusinessUser, IsOwner
 
 
 class OfferViewSet(ModelViewSet):
-    """Offer-Endpoints: öffentliche Liste, Retrieve (auth), Create (nur business)."""
+    """Offer endpoints: public list, retrieve (auth),
+    create (business only)."""
 
     pagination_class = OfferPagination
     filterset_class = OfferFilter
@@ -24,6 +25,7 @@ class OfferViewSet(ModelViewSet):
     ordering_fields = ["updated_at", "min_price"]
 
     def get_queryset(self):
+        """Annotate min_price/min_delivery_time and prefetch related rows."""
         return (
             Offer.objects.annotate(
                 min_price=Min("details__price"),
@@ -35,6 +37,7 @@ class OfferViewSet(ModelViewSet):
         )
 
     def get_serializer_class(self):
+        """Choose the serializer per action."""
         if self.action == 'retrieve':
             return OfferRetrieveSerializer
         if self.action in ['create', 'update', 'partial_update']:
@@ -42,6 +45,7 @@ class OfferViewSet(ModelViewSet):
         return OfferListSerializer
 
     def get_permissions(self):
+        """Set the permissions per action."""
         if self.action == 'list':
             return [AllowAny()]
         if self.action == 'create':
@@ -51,6 +55,7 @@ class OfferViewSet(ModelViewSet):
         return [IsAuthenticated()]
 
     def perform_create(self, serializer):
+        """Attach the requesting user as the offer's owner."""
         serializer.save(user=self.request.user)
 
 

@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.authtoken.models import Token
@@ -25,8 +26,12 @@ class ReviewEndpointTestBase(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
 
     def setUp(self):
-        self.business, self.business_token = self._create_user("biz", "business")
-        self.customer, self.customer_token = self._create_user("cust", "customer")
+        self.business, self.business_token = self._create_user(
+            "biz", "business"
+        )
+        self.customer, self.customer_token = self._create_user(
+            "cust", "customer"
+        )
         self.list_url = reverse("review-list")
 
 
@@ -71,14 +76,18 @@ class ReviewListEndpointTests(ReviewEndpointTestBase):
 
     def test_filter_by_business_user_id(self):
         self._authenticate(self.customer_token)
-        response = self.client.get(self.list_url, {"business_user_id": self.business.id})
+        response = self.client.get(
+            self.list_url, {"business_user_id": self.business.id}
+        )
         ids = [item["business_user"] for item in response.data]
         self.assertEqual(len(ids), 2)
         self.assertTrue(all(bid == self.business.id for bid in ids))
 
     def test_filter_by_reviewer_id(self):
         self._authenticate(self.customer_token)
-        response = self.client.get(self.list_url, {"reviewer_id": self.customer.id})
+        response = self.client.get(
+            self.list_url, {"reviewer_id": self.customer.id}
+        )
         ids = [item["reviewer"] for item in response.data]
         self.assertEqual(len(ids), 2)
         self.assertTrue(all(rid == self.customer.id for rid in ids))
@@ -93,7 +102,9 @@ class ReviewListEndpointTests(ReviewEndpointTestBase):
         self._authenticate(self.customer_token)
         response = self.client.get(self.list_url, {"ordering": "updated_at"})
         ids = [item["id"] for item in response.data]
-        self.assertEqual(ids, [self.review1.id, self.review2.id, self.review3.id])
+        self.assertEqual(
+            ids, [self.review1.id, self.review2.id, self.review3.id]
+        )
 
 
 class ReviewCreateEndpointTests(ReviewEndpointTestBase):
@@ -101,7 +112,10 @@ class ReviewCreateEndpointTests(ReviewEndpointTestBase):
 
     def _valid_payload(self):
         """Return a valid review body targeting the business user."""
-        return {"business_user": self.business.id, "rating": 4, "description": "Great work"}
+        return {
+            "business_user": self.business.id, "rating": 4,
+            "description": "Great work",
+        }
 
     def test_create_requires_authentication(self):
         response = self.client.post(self.list_url, self._valid_payload())
@@ -130,7 +144,9 @@ class ReviewCreateEndpointTests(ReviewEndpointTestBase):
 
     def test_create_missing_rating(self):
         self._authenticate(self.customer_token)
-        payload = {"business_user": self.business.id, "description": "No rating"}
+        payload = {
+            "business_user": self.business.id, "description": "No rating"
+        }
         response = self.client.post(self.list_url, payload)
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
@@ -184,7 +200,9 @@ class ReviewUpdateEndpointTests(ReviewEndpointTestBase):
             business_user=self.business, reviewer=self.customer,
             rating=4, description="Old text",
         )
-        self.detail_url = reverse("review-detail", kwargs={"pk": self.review.id})
+        self.detail_url = reverse(
+            "review-detail", kwargs={"pk": self.review.id}
+        )
 
     def test_patch_requires_authentication(self):
         response = self.client.patch(self.detail_url, {"rating": 5})
@@ -214,7 +232,9 @@ class ReviewUpdateEndpointTests(ReviewEndpointTestBase):
 
     def test_patch_rejects_foreign_field(self):
         self._authenticate(self.customer_token)
-        response = self.client.patch(self.detail_url, {"business_user": self.business.id})
+        response = self.client.patch(
+            self.detail_url, {"business_user": self.business.id}
+        )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_patch_not_found(self):
@@ -228,7 +248,9 @@ class ReviewUpdateEndpointTests(ReviewEndpointTestBase):
         response = self.client.put(
             self.detail_url, {"rating": 5, "description": "x"}
         )
-        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(
+            response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
+        )
 
 
 class ReviewDeleteEndpointTests(ReviewEndpointTestBase):
@@ -243,7 +265,9 @@ class ReviewDeleteEndpointTests(ReviewEndpointTestBase):
             business_user=self.business, reviewer=self.customer,
             rating=4, description="To delete",
         )
-        self.detail_url = reverse("review-detail", kwargs={"pk": self.review.id})
+        self.detail_url = reverse(
+            "review-detail", kwargs={"pk": self.review.id}
+        )
 
     def test_delete_requires_authentication(self):
         response = self.client.delete(self.detail_url)
@@ -266,3 +290,24 @@ class ReviewDeleteEndpointTests(ReviewEndpointTestBase):
         url = reverse("review-detail", kwargs={"pk": 999999})
         response = self.client.delete(url)
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class ReviewModelTests(TestCase):
+    """Tests for the Review model in review_app."""
+
+    def test_str_representation(self):
+        """str(review) shows reviewer, business user and rating."""
+        reviewer = User.objects.create_user(
+            username="rev", password="testpass123", type="customer"
+        )
+        business = User.objects.create_user(
+            username="biz_str", password="testpass123", type="business"
+        )
+        review = Review.objects.create(
+            business_user=business, reviewer=reviewer,
+            rating=4, description="Solid work",
+        )
+        expected = (
+            f"{reviewer.username} → {business.username} ({review.rating})"
+        )
+        self.assertEqual(str(review), expected)

@@ -1,3 +1,2 @@
-from django.db import models
-
-# Create your models here.
+"""base_info_app defines no database models; it only exposes the
+aggregation endpoint."""

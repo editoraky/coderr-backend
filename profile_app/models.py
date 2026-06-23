@@ -1,22 +1,19 @@
-"""
-Profile-Model für das Coderr-Backend.
+"""Profile model for the Coderr backend.
 
-Erweitert den User um anwendungsspezifische Profildaten: Name,
-Kontaktinformationen, Profilbild, Beschreibung. Ein User hat genau
-ein Profile (OneToOne-Beziehung). Wird der User gelöscht, wird auch
-das Profile mitgelöscht (CASCADE).
+Extends the user with application-specific profile data: name, contact
+details, profile picture and description. Each user has exactly one
+profile (OneToOne). Deleting the user also deletes the profile (CASCADE).
 """
 from django.conf import settings
 from django.db import models
 
 
 class Profile(models.Model):
-    """Anwendungs-Profil eines Coderr-Users.
+    """Application profile of a Coderr user.
 
-    Alle Text-Felder haben default='', weil die API-Doku verlangt,
-    dass fehlende Werte als leerer String (nicht null) zurückgegeben
-    werden. file ist die Ausnahme: ImageField darf null sein, weil
-    es einen Datei-Pfad referenziert.
+    All text fields default to '' because the API spec requires missing
+    values to be returned as an empty string (not null). `file` is the
+    exception: an ImageField may be null because it references a file path.
     """
 
     user = models.OneToOneField(

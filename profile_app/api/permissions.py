@@ -1,18 +1,16 @@
-"""
-Permissions für die Profile-Endpoints.
+"""Permissions for the profile endpoints.
 
-IsOwnerOrReadOnly trennt Lesen von Ändern: jeder eingeloggte
-Benutzer darf ein Profil lesen, aber nur der Eigentümer darf es
-per PATCH bearbeiten.
+IsOwnerOrReadOnly separates reading from editing: any logged-in user
+may read a profile, but only the owner may edit it via PATCH.
 """
 from rest_framework import permissions
 
 
 class IsOwnerOrReadOnly(permissions.BasePermission):
-    """Lesen für alle Eingeloggten, Ändern nur für den Eigentümer."""
+    """Read for all logged-in users, edit only for the owner."""
 
     def has_object_permission(self, request, view, obj):
-        """Sichere Methoden frei; schreibende nur, wenn obj dem User gehört."""
+        """Safe methods allowed; writes only when obj belongs to the user."""
         if request.method in permissions.SAFE_METHODS:
             return True
         return obj.user == request.user

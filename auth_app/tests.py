@@ -1,11 +1,11 @@
 """
-Tests für das Custom User Model in auth_app.
+Tests for the custom User model in auth_app.
 
-Coderr-spezifische Erweiterung: das `type`-Feld unterscheidet
-zwischen Customer- und Business-Usern. Diese Tests verifizieren,
-dass das Modell beide Rollen korrekt anlegt, ungültige Werte
-ablehnt, `type` als Pflichtfeld behandelt und eine sinnvolle
-__str__-Repräsentation liefert.
+Coderr-specific extension: the `type` field distinguishes between
+customer and business users. These tests verify that the model
+creates both roles correctly, rejects invalid values, treats
+`type` as a required field and provides a meaningful __str__
+representation.
 """
 from django.urls import reverse
 from rest_framework import status
@@ -19,10 +19,10 @@ from profile_app.models import Profile
 
 
 class UserModelTests(TestCase):
-    """Verifiziert das Verhalten des Custom User Models."""
+    """Verifies the behavior of the custom User model."""
 
     def test_create_customer_user(self):
-        """Ein User mit type='customer' lässt sich anlegen und speichern."""
+        """A user with type='customer' can be created and saved."""
         user = User.objects.create_user(
             username='alice',
             email='[email protected]',
@@ -33,7 +33,7 @@ class UserModelTests(TestCase):
         self.assertEqual(user.type, 'customer')
 
     def test_create_business_user(self):
-        """Ein User mit type='business' lässt sich anlegen und speichern."""
+        """A user with type='business' can be created and saved."""
         user = User.objects.create_user(
             username='bob',
             email='[email protected]',
@@ -43,7 +43,7 @@ class UserModelTests(TestCase):
         self.assertEqual(user.type, 'business')
 
     def test_invalid_type_raises_validation_error(self):
-        """Ein ungültiger type-Wert wird beim Validieren abgelehnt."""
+        """An invalid type value is rejected during validation."""
         user = User(
             username='eve',
             email='[email protected]',
@@ -53,7 +53,7 @@ class UserModelTests(TestCase):
             user.full_clean()
 
     def test_type_is_required(self):
-        """Wenn type fehlt, schlägt die Validierung fehl."""
+        """Validation fails when type is missing."""
         user = User(
             username='dan',
             email='[email protected]',
@@ -62,7 +62,7 @@ class UserModelTests(TestCase):
             user.full_clean()
 
     def test_str_representation(self):
-        """__str__ liefert 'username (type)' für Admin- und Debug-Zwecke."""
+        """__str__ returns 'username (type)' for admin and debug use."""
         user = User.objects.create_user(
             username='charlie',
             email='[email protected]',
@@ -135,7 +135,7 @@ class RegistrationEndpointTests(APITestCase):
         self.assertNotIn('repeated_password', response.data)
 
     def test_registration_creates_profile_for_user(self):
-        """Registrierung legt automatisch ein leeres Profil an."""
+        """Registration automatically creates an empty profile."""
         payload = {
             'username': 'fresh_user', 'email': 'fresh@x.de',
             'password': 'pass12345', 'repeated_password': 'pass12345',

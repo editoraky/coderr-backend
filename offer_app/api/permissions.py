@@ -2,12 +2,11 @@ from rest_framework.permissions import BasePermission
 
 
 class IsBusinessUser(BasePermission):
-    """Erlaubt Zugriff nur für authentifizierte User vom type 'business'.
+    """Allows access only to authenticated users of type 'business'.
 
-    Anonyme Anfragen scheitern bereits an `is_authenticated` (False),
-    was DRF als NotAuthenticated (401) auswirft. Authentifizierte
-    Nicht-Business-User scheitern an der type-Prüfung und enden als
-    PermissionDenied (403).
+    Anonymous requests already fail on `is_authenticated` (False), which
+    DRF raises as NotAuthenticated (401). Authenticated non-business users
+    fail the type check and end up as PermissionDenied (403).
     """
 
     def has_permission(self, request, view):
@@ -19,11 +18,11 @@ class IsBusinessUser(BasePermission):
 
 
 class IsOwner(BasePermission):
-    """Erlaubt Aendern/Loeschen nur dem Eigentuemer des Objekts.
+    """Allows editing/deleting only to the object's owner.
 
-    Object-Level: greift erst, wenn die View das Objekt via get_object()
-    geladen hat. Anonyme werden vorher von IsAuthenticated mit 401
-    abgefangen; ein authentifizierter Nicht-Eigentuemer endet hier als 403.
+    Object-level: only fires once the view has loaded the object via
+    get_object(). Anonymous users are caught earlier by IsAuthenticated
+    with 401; an authenticated non-owner ends up here as 403.
     """
 
     def has_object_permission(self, request, view, obj):

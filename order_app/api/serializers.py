@@ -5,11 +5,11 @@ from order_app.models import Order
 
 
 class OrderSerializer(serializers.ModelSerializer):
-    """Serialisiert eine Order fuer Liste und spaeteres Status-Update (PATCH).
+    """Serializes an order for the list and later status update (PATCH).
 
-    Alle Felder ausser `status` sind read_only: Snapshot-Werte und die
-    beteiligten User stehen beim Anlegen fest; per PATCH darf spaeter nur
-    der `status` geaendert werden.
+    All fields except `status` are read-only: the snapshot values and the
+    participating users are fixed at creation time; only `status` may be
+    changed later via PATCH.
     """
 
     class Meta:
@@ -36,7 +36,9 @@ class OrderCreateSerializer(OrderSerializer):
 
     def create(self, validated_data):
         """Snapshot the chosen OfferDetail into a new Order."""
-        offer_detail = self._get_offer_detail(validated_data['offer_detail_id'])
+        offer_detail = self._get_offer_detail(
+            validated_data['offer_detail_id']
+        )
         request = self.context['request']
         return Order.objects.create(
             customer_user=request.user,
@@ -55,17 +57,17 @@ class OrderCreateSerializer(OrderSerializer):
         try:
             return OfferDetail.objects.get(pk=offer_detail_id)
         except OfferDetail.DoesNotExist:
-            raise NotFound('Das angegebene Angebotsdetail wurde nicht gefunden.')
+            raise NotFound('The specified offer detail was not found.')
 
 
 class OrderStatusUpdateSerializer(OrderSerializer):
-    """Erlaubt ausschließlich das Aktualisieren des status-Feldes."""
+    """Allows updating the status field only."""
 
     def validate(self, attrs):
-        """Lehnt jedes Feld außer status ab (-> 400)."""
+        """Reject every field except status (-> 400)."""
         extra_fields = set(self.initial_data) - {"status"}
         if extra_fields:
             raise serializers.ValidationError(
-                "Nur das Feld 'status' darf aktualisiert werden."
+                "Only the 'status' field may be updated."
             )
         return attrs

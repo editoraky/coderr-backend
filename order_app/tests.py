@@ -49,7 +49,9 @@ def create_order(customer, business, **overrides):
         'offer_type': 'basic',
     }
     defaults.update(overrides)
-    return Order.objects.create(customer_user=customer, business_user=business, **defaults)
+    return Order.objects.create(
+        customer_user=customer, business_user=business, **defaults
+    )
 
 
 class OrderModelTest(TestCase):
@@ -123,10 +125,10 @@ class OrderModelTest(TestCase):
 
 
 class OrderEndpointTestBase(APITestCase):
-    """Gemeinsame Helfer der Order-Endpoint-Tests: User mit Token + Auth-Header."""
+    """Shared helpers for order endpoint tests: user, token, header."""
 
     def _create_user(self, username, user_type):
-        """Erstellt einen User mit type und liefert (user, token)."""
+        """Create a user with type; return (user, token)."""
         user = User.objects.create_user(
             username=username, email=f'{username}@coderr.de',
             password='pass1234', type=user_type,
@@ -134,33 +136,42 @@ class OrderEndpointTestBase(APITestCase):
         return user, Token.objects.create(user=user)
 
     def _authenticate(self, token):
-        """Setzt den Token-Header fuer den Test-Client."""
+        """Set the token header for the test client."""
         self.client.credentials(HTTP_AUTHORIZATION='Token ' + token.key)
 
 
 class OrderListEndpointTests(OrderEndpointTestBase):
-    """Tests für GET /api/orders/ (Sub-Phase 6.1, Lese-Pfad).
+    """Tests for GET /api/orders/ (sub-phase 6.1, read path).
 
-    Deckt ab: 401 anonym, Rollen-Queryset (Kunde sieht eigene, Business
-    sieht seine, Unbeteiligte keine), flaches Array (nicht paginiert),
-    sowie die 12 Order-Felder.
+    Covers: 401 anonymous, role-based queryset (customer sees their
+    own, business sees theirs, uninvolved users see none), a flat
+    array (not paginated), plus the 12 order fields.
     """
 
     def setUp(self):
-        self.customer, self.customer_token = self._create_user('cust', 'customer')
-        self.business, self.business_token = self._create_user('biz', 'business')
-        self.other, self.other_token = self._create_user('other_cust', 'customer')
-        self.uninvolved, self.uninvolved_token = self._create_user('nobody', 'customer')
+        self.customer, self.customer_token = self._create_user(
+            'cust', 'customer'
+        )
+        self.business, self.business_token = self._create_user(
+            'biz', 'business'
+        )
+        self.other, self.other_token = self._create_user(
+            'other_cust', 'customer'
+        )
+        self.uninvolved, self.uninvolved_token = self._create_user(
+            'nobody', 'customer'
+        )
         self.order_a = self._create_order(self.customer, self.business)
         self.order_b = self._create_order(self.other, self.business)
         self.url = reverse('order-list')
 
     def _create_order(self, customer, business):
-        """Legt eine Order an (Snapshot-Felder fest, Status in_progress).
+        """Create an order (fixed snapshot fields, status in_progress).
 
-        ANNAHME (aus Doku-Feldern + Memory): Order hat customer_user,
-        business_user, title, revisions, delivery_time_in_days, price,
-        features, offer_type, status. Falls ein Feldname abweicht, hier anpassen.
+        ASSUMPTION (from the documented fields + memory): Order has
+        customer_user, business_user, title, revisions,
+        delivery_time_in_days, price, features, offer_type, status.
+        If a field name differs, adjust here.
         """
         return Order.objects.create(
             customer_user=customer, business_user=business,
@@ -204,7 +215,8 @@ class OrderListEndpointTests(OrderEndpointTestBase):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         expected = {
-            'business_user', 'created_at', 'customer_user', 'delivery_time_in_days',
+            'business_user', 'created_at', 'customer_user',
+            'delivery_time_in_days',
             'features', 'id', 'offer_type', 'price', 'revisions', 'status',
             'title', 'updated_at',
         }
@@ -212,17 +224,22 @@ class OrderListEndpointTests(OrderEndpointTestBase):
 
 
 class OrderCreateEndpointTests(OrderEndpointTestBase):
-    """Tests für POST /api/orders/ (Sub-Phase 6.2, Schreib-Pfad, Snapshot).
+    """Tests for POST /api/orders/ (sub-phase 6.2, write path, snapshot).
 
-    Deckt ab: 201 Happy-Path, Snapshot der OfferDetail-Felder, abgeleitete
-    customer_user/business_user/status, 401 anonym, 403 (kein customer),
-    400 (offer_detail_id fehlt/kein Integer), 404 (gueltige id, kein Datensatz).
+    Covers: 201 happy path, snapshot of the OfferDetail fields,
+    derived customer_user/business_user/status, 401 anonymous, 403
+    (not a customer), 400 (offer_detail_id missing/not an integer),
+    404 (valid id, no record).
     """
 
     def setUp(self):
         self.url = reverse('order-list')
-        self.customer, self.customer_token = self._create_user('cust', 'customer')
-        self.business, self.business_token = self._create_user('biz', 'business')
+        self.customer, self.customer_token = self._create_user(
+            'cust', 'customer'
+        )
+        self.business, self.business_token = self._create_user(
+            'biz', 'business'
+        )
         self.offer = Offer.objects.create(
             user=self.business, title='Logo Design',
             description='Ein Logo-Paket.',
@@ -265,14 +282,18 @@ class OrderCreateEndpointTests(OrderEndpointTestBase):
             self.url, {'offer_detail_id': self.offer_detail.id}, format='json'
         )
         self.assertEqual(response.data['title'], self.offer_detail.title)
-        self.assertEqual(response.data['revisions'], self.offer_detail.revisions)
+        self.assertEqual(
+            response.data['revisions'], self.offer_detail.revisions
+        )
         self.assertEqual(
             response.data['delivery_time_in_days'],
             self.offer_detail.delivery_time_in_days,
         )
         self.assertEqual(response.data['price'], self.offer_detail.price)
         self.assertEqual(response.data['features'], self.offer_detail.features)
-        self.assertEqual(response.data['offer_type'], self.offer_detail.offer_type)
+        self.assertEqual(
+            response.data['offer_type'], self.offer_detail.offer_type
+        )
 
     def test_create_order_derives_business_user_from_offer(self):
         self._authenticate(self.customer_token)
@@ -330,18 +351,23 @@ class OrderCreateEndpointTests(OrderEndpointTestBase):
 
 
 class OrderStatusUpdateEndpointTests(OrderEndpointTestBase):
-    """Tests für PATCH und DELETE /api/orders/{id}/ (Sub-Phase 6.3).
+    """Tests for PATCH and DELETE /api/orders/{id}/ (sub-phase 6.3).
 
-    PATCH (Status-Update): 200 Happy-Path, persistierter Status, 12 Felder,
-    Snapshot-Felder unverändert, 401 anonym, 403 (Kunde / fremder Business),
-    400 (ungültiger Status / Fremdfeld), 404 unbekannt, 405 (PUT verboten).
-    DELETE: 204 (Admin), Order entfernt, 401 anonym, 403 (kein Staff),
-    404 unbekannt.
+    PATCH (status update): 200 happy path, persisted status, 12
+    fields, snapshot fields unchanged, 401 anonymous, 403 (customer
+    / other business), 400 (invalid status / foreign field), 404
+    unknown, 405 (PUT not allowed).
+    DELETE: 204 (admin), order removed, 401 anonymous, 403 (not
+    staff), 404 unknown.
     """
 
     def setUp(self):
-        self.customer, self.customer_token = self._create_user('cust', 'customer')
-        self.business, self.business_token = self._create_user('biz', 'business')
+        self.customer, self.customer_token = self._create_user(
+            'cust', 'customer'
+        )
+        self.business, self.business_token = self._create_user(
+            'biz', 'business'
+        )
         self.other_business, self.other_business_token = self._create_user(
             'biz2', 'business'
         )
@@ -355,7 +381,9 @@ class OrderStatusUpdateEndpointTests(OrderEndpointTestBase):
 
     def test_patch_status_as_business_returns_200(self):
         self._authenticate(self.business_token)
-        response = self.client.patch(self.url, {'status': 'completed'}, format='json')
+        response = self.client.patch(
+            self.url, {'status': 'completed'}, format='json'
+        )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_patch_persists_new_status(self):
@@ -366,7 +394,9 @@ class OrderStatusUpdateEndpointTests(OrderEndpointTestBase):
 
     def test_patch_response_has_twelve_fields(self):
         self._authenticate(self.business_token)
-        response = self.client.patch(self.url, {'status': 'completed'}, format='json')
+        response = self.client.patch(
+            self.url, {'status': 'completed'}, format='json'
+        )
         expected = {
             'id', 'customer_user', 'business_user', 'title', 'revisions',
             'delivery_time_in_days', 'price', 'features', 'offer_type',
@@ -383,22 +413,30 @@ class OrderStatusUpdateEndpointTests(OrderEndpointTestBase):
 
     def test_patch_anonymous_returns_401(self):
         self.client.credentials()
-        response = self.client.patch(self.url, {'status': 'completed'}, format='json')
+        response = self.client.patch(
+            self.url, {'status': 'completed'}, format='json'
+        )
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_patch_as_customer_returns_403(self):
         self._authenticate(self.customer_token)
-        response = self.client.patch(self.url, {'status': 'completed'}, format='json')
+        response = self.client.patch(
+            self.url, {'status': 'completed'}, format='json'
+        )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_patch_as_other_business_returns_403(self):
         self._authenticate(self.other_business_token)
-        response = self.client.patch(self.url, {'status': 'completed'}, format='json')
+        response = self.client.patch(
+            self.url, {'status': 'completed'}, format='json'
+        )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_patch_invalid_status_returns_400(self):
         self._authenticate(self.business_token)
-        response = self.client.patch(self.url, {'status': 'shipped'}, format='json')
+        response = self.client.patch(
+            self.url, {'status': 'shipped'}, format='json'
+        )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_patch_foreign_field_returns_400(self):
@@ -411,13 +449,19 @@ class OrderStatusUpdateEndpointTests(OrderEndpointTestBase):
     def test_patch_unknown_order_returns_404(self):
         self._authenticate(self.business_token)
         url = reverse('order-detail', args=[99999])
-        response = self.client.patch(url, {'status': 'completed'}, format='json')
+        response = self.client.patch(
+            url, {'status': 'completed'}, format='json'
+        )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_put_is_not_allowed(self):
         self._authenticate(self.business_token)
-        response = self.client.put(self.url, {'status': 'completed'}, format='json')
-        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        response = self.client.put(
+            self.url, {'status': 'completed'}, format='json'
+        )
+        self.assertEqual(
+            response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
+        )
 
     # --- DELETE ---
 
@@ -449,16 +493,22 @@ class OrderStatusUpdateEndpointTests(OrderEndpointTestBase):
 
 
 class OrderCountEndpointTests(OrderEndpointTestBase):
-    """Tests für GET /api/order-count/{id}/ und /api/completed-order-count/{id}/ (6.4).
+    """Tests for GET /api/order-count/{id}/ and
+    /api/completed-order-count/{id}/ (6.4).
 
-    order-count zählt in_progress, completed-order-count zählt completed -
-    je Business-User. Deckt ab: 200, korrekte Zählung, Pro-Business-Isolation,
-    401 anonym, 404 (unbekannte ID / Kunden-ID).
+    order-count counts in_progress, completed-order-count counts
+    completed - per business user. Covers: 200, correct counting,
+    per-business isolation, 401 anonymous, 404 (unknown ID /
+    customer ID).
     """
 
     def setUp(self):
-        self.business, self.business_token = self._create_user('biz', 'business')
-        self.customer, self.customer_token = self._create_user('cust', 'customer')
+        self.business, self.business_token = self._create_user(
+            'biz', 'business'
+        )
+        self.customer, self.customer_token = self._create_user(
+            'cust', 'customer'
+        )
         self.other_business, self.other_business_token = self._create_user(
             'biz2', 'business'
         )
@@ -468,7 +518,9 @@ class OrderCountEndpointTests(OrderEndpointTestBase):
         create_order(self.customer, self.business, status='cancelled')
         create_order(self.customer, self.other_business, status='in_progress')
         self.count_url = reverse('order-count', args=[self.business.id])
-        self.completed_url = reverse('completed-order-count', args=[self.business.id])
+        self.completed_url = reverse(
+            'completed-order-count', args=[self.business.id]
+        )
 
     # --- order-count (in_progress) ---
 

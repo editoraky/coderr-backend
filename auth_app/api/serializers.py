@@ -20,12 +20,12 @@ class RegistrationSerializer(serializers.ModelSerializer):
         }
 
     def validate(self, attrs):
-            """Ensure the two password fields match."""
-            if attrs['password'] != attrs['repeated_password']:
-                raise serializers.ValidationError(
-                    {'repeated_password': 'Passwords do not match.'}
-                )
-            return attrs
+        """Ensure the two password fields match."""
+        if attrs['password'] != attrs['repeated_password']:
+            raise serializers.ValidationError(
+                {'repeated_password': 'Passwords do not match.'}
+            )
+        return attrs
 
     def create(self, validated_data):
         """Create the user with a hashed password and an empty profile."""
@@ -38,6 +38,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
         )
         Profile.objects.create(user=user)
         return user
+
 
 class LoginSerializer(serializers.Serializer):
     """Validates username and password credentials for login."""

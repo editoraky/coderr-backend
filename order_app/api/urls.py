@@ -1,7 +1,9 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
-from .views import OrderViewSet, OrderCountView, CompletedOrderCountView
+from order_app.api.views import (
+    OrderViewSet, OrderCountView, CompletedOrderCountView,
+)
 
 router = DefaultRouter()
 router.register(r"orders", OrderViewSet, basename="order")

@@ -34,7 +34,9 @@ class ReviewCreateSerializer(serializers.ModelSerializer):
             reviewer=reviewer, business_user=business_user
         ).exists()
         if already_exists:
-            raise PermissionDenied("You have already reviewed this business user.")
+            raise PermissionDenied(
+                "You have already reviewed this business user."
+            )
         return attrs
 
 

@@ -1,9 +1,8 @@
-"""
-Views für die Profile-Endpoints.
+"""Views for the profile endpoints.
 
-ProfileDetailView: GET + PATCH eines einzelnen Profils, adressiert
-über die User-ID. Die beiden Listen-Views liefern alle Business-
-bzw. Customer-Profile als blanke Liste (ohne Pagination).
+ProfileDetailView: GET + PATCH of a single profile, addressed via the
+user id. The two list views return all business resp. customer profiles
+as a plain list (without pagination).
 """
 from django.shortcuts import get_object_or_404
 
@@ -21,7 +20,7 @@ from profile_app.models import Profile
 
 
 class ProfileDetailView(RetrieveUpdateAPIView):
-    """GET und PATCH eines Profils, adressiert über die User-ID."""
+    """GET and PATCH of a profile, addressed via the user id."""
 
     queryset = Profile.objects.all()
     serializer_class = ProfileDetailSerializer
@@ -29,14 +28,14 @@ class ProfileDetailView(RetrieveUpdateAPIView):
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_object(self):
-        """Holt das Profil über die User-ID aus der URL und prüft den Zugriff."""
+        """Fetch the profile by the user id from the URL and check access."""
         profile = get_object_or_404(Profile, user_id=self.kwargs['pk'])
         self.check_object_permissions(self.request, profile)
         return profile
 
 
 class BusinessProfileListView(ListAPIView):
-    """Liste aller Geschäftsnutzer-Profile (ohne Pagination)."""
+    """List of all business-user profiles (without pagination)."""
 
     queryset = Profile.objects.filter(user__type='business')
     serializer_class = BusinessProfileSerializer
@@ -45,7 +44,7 @@ class BusinessProfileListView(ListAPIView):
 
 
 class CustomerProfileListView(ListAPIView):
-    """Liste aller Kunden-Profile (ohne Pagination)."""
+    """List of all customer profiles (without pagination)."""
 
     queryset = Profile.objects.filter(user__type='customer')
     serializer_class = CustomerProfileSerializer

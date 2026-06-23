@@ -1,9 +1,8 @@
-"""
-URL-Routen der Profile-API.
+"""URL routes of the profile API.
 
-Bildet die drei Profile-Endpoints auf ihre Views ab. Die Namen
-(profile-detail, profiles-business, profiles-customer) werden in
-den Tests über reverse() referenziert.
+Maps the three profile endpoints to their views. The names
+(profile-detail, profiles-business, profiles-customer) are referenced
+in the tests via reverse().
 """
 from django.urls import path
 

@@ -16,6 +16,7 @@ def build_auth_response(user, token):
         'user_id': user.id,
     }
 
+
 class RegistrationView(APIView):
     """POST /api/registration/ - create a user and return an auth token."""
 

@@ -1,10 +1,10 @@
 """
-Tests für das Profile-Model in profile_app.
+Tests for the Profile model in profile_app.
 
-Verifiziert: OneToOne-Beziehung zum User, String-Felder-Defaults
-auf leeren String (Doku-Vorgabe), optionale Datei-Uploads,
-automatisches created_at-Timestamp, CASCADE-Verhalten beim
-Löschen des Users und sinnvolle __str__-Repräsentation.
+Verifies: the OneToOne relation to the user, string field defaults
+of empty string (per the docs), optional file uploads, the
+automatic created_at timestamp, CASCADE behavior when the user is
+deleted and a meaningful __str__ representation.
 """
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
@@ -25,10 +25,10 @@ SMALL_GIF = (
 )
 
 class ProfileModelTests(TestCase):
-    """Verifiziert das Verhalten des Profile-Models."""
+    """Verifies the behavior of the Profile model."""
 
     def setUp(self):
-        """Legt einen Standard-User für jeden Test an."""
+        """Creates a default user for each test."""
         self.user = User.objects.create_user(
             username='maxine',
             email='[email protected]',
@@ -37,12 +37,12 @@ class ProfileModelTests(TestCase):
         )
 
     def test_create_profile_with_user(self):
-        """Ein Profile lässt sich für einen User anlegen."""
+        """A profile can be created for a user."""
         profile = Profile.objects.create(user=self.user)
         self.assertEqual(profile.user, self.user)
 
     def test_string_fields_default_empty(self):
-        """Alle Text-Felder sind per Default leerer String, nicht None."""
+        """All text fields default to empty string, not None."""
         profile = Profile.objects.create(user=self.user)
         self.assertEqual(profile.first_name, '')
         self.assertEqual(profile.last_name, '')
@@ -52,39 +52,39 @@ class ProfileModelTests(TestCase):
         self.assertEqual(profile.working_hours, '')
 
     def test_file_is_optional(self):
-        """Profile lässt sich ohne Datei-Upload anlegen."""
+        """A profile can be created without a file upload."""
         profile = Profile.objects.create(user=self.user)
         self.assertFalse(profile.file)
 
     def test_created_at_is_set_automatically(self):
-        """created_at wird beim Anlegen automatisch befüllt."""
+        """created_at is filled in automatically on creation."""
         profile = Profile.objects.create(user=self.user)
         self.assertIsNotNone(profile.created_at)
 
     def test_one_profile_per_user(self):
-        """Ein User kann maximal ein Profile haben (OneToOne-Constraint)."""
+        """A user can have at most one profile (OneToOne constraint)."""
         Profile.objects.create(user=self.user)
         with self.assertRaises(IntegrityError):
             Profile.objects.create(user=self.user)
 
     def test_cascade_delete_when_user_deleted(self):
-        """Wenn der User gelöscht wird, wird auch das Profile gelöscht."""
+        """Deleting the user also deletes the profile."""
         profile = Profile.objects.create(user=self.user)
         profile_id = profile.id
         self.user.delete()
         self.assertFalse(Profile.objects.filter(id=profile_id).exists())
 
     def test_str_representation(self):
-        """__str__ liefert 'Profile of <username>' für Admin/Debug."""
+        """__str__ returns 'Profile of <username>' for admin/debug."""
         profile = Profile.objects.create(user=self.user)
         self.assertEqual(str(profile), 'Profile of maxine')
 
 
 class ProfileDetailEndpointTests(APITestCase):
-    """GET und PATCH auf /api/profile/{pk}/."""
+    """GET and PATCH on /api/profile/{pk}/."""
 
     def setUp(self):
-        """Legt Eigentümer, Fremd-User, deren Profile und Tokens an."""
+        """Creates the owner, another user, their profiles and tokens."""
         self.owner = User.objects.create_user(
             username='owner_biz', email='owner@biz.de',
             password='pass12345', type='business',
@@ -104,17 +104,17 @@ class ProfileDetailEndpointTests(APITestCase):
         self.url = reverse('profile-detail', kwargs={'pk': self.owner.id})
 
     def authenticate(self, token):
-        """Hängt das Token als Authorization-Header an den Client."""
+        """Attaches the token as the Authorization header."""
         self.client.credentials(HTTP_AUTHORIZATION='Token ' + token.key)
 
     def test_get_profile_authenticated_returns_200(self):
-        """Eingeloggte User dürfen ein Profil abrufen."""
+        """Authenticated users may retrieve a profile."""
         self.authenticate(self.owner_token)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_get_profile_has_exactly_documented_fields(self):
-        """Die Detail-Antwort enthält genau die 12 Doku-Felder."""
+        """The detail response contains exactly the 12 documented fields."""
         self.authenticate(self.owner_token)
         response = self.client.get(self.url)
         expected = {
@@ -125,7 +125,7 @@ class ProfileDetailEndpointTests(APITestCase):
         self.assertEqual(set(response.data.keys()), expected)
 
     def test_get_profile_empty_text_fields_are_empty_string(self):
-        """Fehlende Text-Felder kommen als '' zurück, nicht als null."""
+        """Missing text fields come back as '', not as null."""
         self.authenticate(self.other_token)
         url = reverse('profile-detail', kwargs={'pk': self.other.id})
         response = self.client.get(url)
@@ -134,19 +134,19 @@ class ProfileDetailEndpointTests(APITestCase):
         self.assertEqual(response.data['working_hours'], '')
 
     def test_get_profile_unauthenticated_returns_401(self):
-        """Ohne Token gibt es 401 (nicht 403)."""
+        """Without a token the response is 401 (not 403)."""
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_get_profile_not_found_returns_404(self):
-        """Eine unbekannte pk liefert 404."""
+        """An unknown pk returns 404."""
         self.authenticate(self.owner_token)
         url = reverse('profile-detail', kwargs={'pk': 9999})
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_patch_profile_owner_updates_field_returns_200(self):
-        """Der Eigentümer darf sein Profil ändern."""
+        """The owner may update their profile."""
         self.authenticate(self.owner_token)
         response = self.client.patch(
             self.url, {'location': 'Hamburg'}, format='multipart'
@@ -155,9 +155,11 @@ class ProfileDetailEndpointTests(APITestCase):
         self.assertEqual(response.data['location'], 'Hamburg')
 
     def test_patch_profile_owner_can_upload_file(self):
-        """Ein Bild lässt sich per PATCH im Body hochladen."""
+        """An image can be uploaded via PATCH in the body."""
         self.authenticate(self.owner_token)
-        upload = SimpleUploadedFile('a.gif', SMALL_GIF, content_type='image/gif')
+        upload = SimpleUploadedFile(
+            'a.gif', SMALL_GIF, content_type='image/gif'
+        )
         response = self.client.patch(
             self.url, {'file': upload}, format='multipart'
         )
@@ -166,7 +168,7 @@ class ProfileDetailEndpointTests(APITestCase):
         self.assertTrue(self.profile.file)
 
     def test_patch_without_file_keeps_existing_image(self):
-        """Wird kein file gesendet, bleibt das vorhandene Bild erhalten."""
+        """When no file is sent the existing image is kept."""
         self.profile.file.save(
             'keep.gif', SimpleUploadedFile('keep.gif', SMALL_GIF), save=True
         )
@@ -176,7 +178,7 @@ class ProfileDetailEndpointTests(APITestCase):
         self.assertTrue(self.profile.file)
 
     def test_patch_profile_non_owner_returns_403(self):
-        """Ein eingeloggter Fremd-User darf nicht ändern (403)."""
+        """An authenticated non-owner may not update (403)."""
         self.authenticate(self.other_token)
         response = self.client.patch(
             self.url, {'location': 'Hamburg'}, format='multipart'
@@ -184,14 +186,14 @@ class ProfileDetailEndpointTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_patch_profile_unauthenticated_returns_401(self):
-        """Ohne Token gibt PATCH 401."""
+        """Without a token PATCH returns 401."""
         response = self.client.patch(
             self.url, {'location': 'Hamburg'}, format='multipart'
         )
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_patch_profile_not_found_returns_404(self):
-        """PATCH auf unbekannte pk liefert 404."""
+        """PATCH on an unknown pk returns 404."""
         self.authenticate(self.owner_token)
         url = reverse('profile-detail', kwargs={'pk': 9999})
         response = self.client.patch(
@@ -199,12 +201,22 @@ class ProfileDetailEndpointTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_patch_profile_owner_updates_email_returns_200(self):
+        """Patching email writes the new address onto the user."""
+        self.authenticate(self.owner_token)
+        response = self.client.patch(
+            self.url, {'email': 'new@biz.de'}, format='multipart'
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.owner.refresh_from_db()
+        self.assertEqual(self.owner.email, 'new@biz.de')
+
 
 class BusinessProfileListEndpointTests(APITestCase):
-    """GET auf /api/profiles/business/."""
+    """GET on /api/profiles/business/."""
 
     def setUp(self):
-        """Legt je einen Business- und Customer-User mit Profil an."""
+        """Creates one business and one customer user with a profile."""
         self.biz = User.objects.create_user(
             username='biz1', email='b1@x.de',
             password='pass12345', type='business',
@@ -222,17 +234,17 @@ class BusinessProfileListEndpointTests(APITestCase):
         self.url = reverse('profiles-business')
 
     def authenticate(self):
-        """Authentifiziert den Client als Business-User."""
+        """Authenticates the client as the business user."""
         self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)
 
     def test_authenticated_returns_200(self):
-        """Eingeloggte User erhalten die Business-Liste."""
+        """Authenticated users receive the business list."""
         self.authenticate()
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_only_business_users_listed(self):
-        """Customer tauchen in der Business-Liste nicht auf."""
+        """Customers do not appear in the business list."""
         self.authenticate()
         response = self.client.get(self.url)
         usernames = [item['username'] for item in response.data]
@@ -240,7 +252,8 @@ class BusinessProfileListEndpointTests(APITestCase):
         self.assertNotIn('cust1', usernames)
 
     def test_business_item_has_exactly_documented_fields(self):
-        """Ein Listen-Eintrag hat genau die Doku-Felder, ohne email/created_at."""
+        """A list item has exactly the documented fields,
+        without email/created_at."""
         self.authenticate()
         response = self.client.get(self.url)
         item = response.data[0]
@@ -251,27 +264,29 @@ class BusinessProfileListEndpointTests(APITestCase):
         self.assertEqual(set(item.keys()), expected)
 
     def test_response_is_plain_list_not_paginated(self):
-        """Die Antwort ist ein blankes Array, kein Pagination-Objekt."""
+        """The response is a plain array, not a pagination object."""
         self.authenticate()
         response = self.client.get(self.url)
         self.assertIsInstance(response.data, list)
 
     def test_unauthenticated_returns_401(self):
-        """Ohne Token gibt es 401."""
+        """Without a token the response is 401."""
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
 
 class CustomerProfileListEndpointTests(APITestCase):
-    """GET auf /api/profiles/customer/."""
+    """GET on /api/profiles/customer/."""
 
     def setUp(self):
-        """Legt je einen Customer- und Business-User mit Profil an."""
+        """Creates one customer and one business user with a profile."""
         self.cust = User.objects.create_user(
             username='cust2', email='c2@x.de',
             password='pass12345', type='customer',
         )
-        Profile.objects.create(user=self.cust, first_name='Jane', last_name='Doe')
+        Profile.objects.create(
+            user=self.cust, first_name='Jane', last_name='Doe'
+        )
         self.biz = User.objects.create_user(
             username='biz2', email='b2@x.de',
             password='pass12345', type='business',
@@ -281,17 +296,17 @@ class CustomerProfileListEndpointTests(APITestCase):
         self.url = reverse('profiles-customer')
 
     def authenticate(self):
-        """Authentifiziert den Client als Customer-User."""
+        """Authenticates the client as the customer user."""
         self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)
 
     def test_authenticated_returns_200(self):
-        """Eingeloggte User erhalten die Customer-Liste."""
+        """Authenticated users receive the customer list."""
         self.authenticate()
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_only_customers_listed(self):
-        """Business-User tauchen in der Customer-Liste nicht auf."""
+        """Business users do not appear in the customer list."""
         self.authenticate()
         response = self.client.get(self.url)
         usernames = [item['username'] for item in response.data]
@@ -299,7 +314,8 @@ class CustomerProfileListEndpointTests(APITestCase):
         self.assertNotIn('biz2', usernames)
 
     def test_customer_item_has_exactly_documented_fields(self):
-        """Ein Eintrag hat user/username/name/file/uploaded_at/type — sonst nichts."""
+        """An item has user/username/name/file/uploaded_at/type
+        and nothing else."""
         self.authenticate()
         response = self.client.get(self.url)
         item = response.data[0]
@@ -310,18 +326,18 @@ class CustomerProfileListEndpointTests(APITestCase):
         self.assertEqual(set(item.keys()), expected)
 
     def test_uploaded_at_is_present(self):
-        """Die Customer-Liste nutzt uploaded_at (nicht created_at)."""
+        """The customer list uses uploaded_at (not created_at)."""
         self.authenticate()
         response = self.client.get(self.url)
         self.assertIn('uploaded_at', response.data[0])
 
     def test_response_is_plain_list_not_paginated(self):
-        """Die Antwort ist ein blankes Array, kein Pagination-Objekt."""
+        """The response is a plain array, not a pagination object."""
         self.authenticate()
         response = self.client.get(self.url)
         self.assertIsInstance(response.data, list)
 
     def test_unauthenticated_returns_401(self):
-        """Ohne Token gibt es 401."""
+        """Without a token the response is 401."""
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)

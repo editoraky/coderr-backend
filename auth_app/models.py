@@ -1,26 +1,25 @@
-"""
-Custom User Model für das Coderr-Backend.
+"""Custom user model for the Coderr backend.
 
-Erweitert Djangos AbstractUser um ein `type`-Feld, das zwischen
-Customer- und Business-Usern unterscheidet. Alle anderen User-Felder
-(username, email, password, first_name, last_name, is_staff,
-is_active, is_superuser, date_joined, groups, user_permissions)
-kommen aus AbstractUser.
+Extends Django's AbstractUser with a `type` field that distinguishes
+customer users from business users. All other user fields (username,
+email, password, first_name, last_name, is_staff, is_active,
+is_superuser, date_joined, groups, user_permissions) come from
+AbstractUser.
 """
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
 class User(AbstractUser):
-    """Coderr-spezifischer User mit type-Feld für Rollen-Unterscheidung.
+    """Coderr-specific user with a `type` field for role distinction.
 
-    first_name und last_name sind durch AbstractUser zwar verfügbar,
-    werden aber NICHT genutzt. Die maßgeblichen Profilnamen liegen
-    laut API-Doku im Profile-Model (Phase 2.3).
+    first_name and last_name are inherited from AbstractUser but are NOT
+    used here; per the API spec the authoritative profile names live on
+    the Profile model.
     """
 
     class UserType(models.TextChoices):
-        """Aufzählung der erlaubten User-Rollen."""
+        """Enumeration of the allowed user roles."""
 
         CUSTOMER = 'customer', 'Customer'
         BUSINESS = 'business', 'Business'

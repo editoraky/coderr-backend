@@ -1,11 +1,9 @@
-"""
-Serializer für die Profile-Endpoints.
+"""Serializers for the profile endpoints.
 
-Drei Darstellungen, weil die API-Doku drei unterschiedliche
-Antwort-Formen verlangt:
-- ProfileDetailSerializer: volle Daten inkl. email + created_at (GET/PATCH).
-- BusinessProfileSerializer: Listenform ohne email/created_at.
-- CustomerProfileSerializer: Listenform mit uploaded_at statt created_at.
+Three representations, because the API spec requires three response shapes:
+- ProfileDetailSerializer: full data incl. email + created_at (GET/PATCH).
+- BusinessProfileSerializer: list shape without email/created_at.
+- CustomerProfileSerializer: list shape with uploaded_at instead of created_at.
 """
 from rest_framework import serializers
 
@@ -13,11 +11,11 @@ from profile_app.models import Profile
 
 
 class ProfileDetailSerializer(serializers.ModelSerializer):
-    """Vollständige Profildaten für GET und PATCH /api/profile/{pk}/.
+    """Full profile data for GET and PATCH /api/profile/{pk}/.
 
-    Die Felder aus dem verknüpften User (user, username, type) sind
-    nur lesbar; email ist schreibbar und wird in update() auf den
-    User zurückgeschrieben. Alle übrigen Felder liegen am Profile.
+    The fields from the linked user (user, username, type) are read-only;
+    email is writable and is written back onto the user in update(). All
+    remaining fields live on the Profile.
     """
 
     user = serializers.IntegerField(source='user.id', read_only=True)
@@ -35,7 +33,7 @@ class ProfileDetailSerializer(serializers.ModelSerializer):
         read_only_fields = ['created_at']
 
     def update(self, instance, validated_data):
-        """Schreibt email auf den User, alle übrigen Felder aufs Profile."""
+        """Write email onto the user, all remaining fields onto the profile."""
         user_data = validated_data.pop('user', {})
         new_email = user_data.get('email')
         if new_email is not None:
@@ -45,7 +43,7 @@ class ProfileDetailSerializer(serializers.ModelSerializer):
 
 
 class BusinessProfileSerializer(serializers.ModelSerializer):
-    """Listendarstellung eines Geschäftsnutzers (ohne email/created_at)."""
+    """List representation of a business user (without email/created_at)."""
 
     user = serializers.IntegerField(source='user.id', read_only=True)
     username = serializers.CharField(source='user.username', read_only=True)
@@ -60,12 +58,15 @@ class BusinessProfileSerializer(serializers.ModelSerializer):
 
 
 class CustomerProfileSerializer(serializers.ModelSerializer):
-    """Listendarstellung eines Kunden (uploaded_at statt created_at)."""
+    """List representation of a customer (uploaded_at instead of
+    created_at)."""
 
     user = serializers.IntegerField(source='user.id', read_only=True)
     username = serializers.CharField(source='user.username', read_only=True)
     type = serializers.CharField(source='user.type', read_only=True)
-    uploaded_at = serializers.DateTimeField(source='created_at', read_only=True)
+    uploaded_at = serializers.DateTimeField(
+        source='created_at', read_only=True
+    )
 
     class Meta:
         model = Profile

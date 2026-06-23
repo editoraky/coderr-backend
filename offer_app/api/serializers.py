@@ -19,7 +19,8 @@ class UserDetailsSerializer(serializers.ModelSerializer):
 
 
 class OfferDetailSerializer(serializers.ModelSerializer):
-    """Full representation of a single OfferDetail (GET /offerdetails/{id}/)."""
+    """Full representation of a single OfferDetail
+    (GET /offerdetails/{id}/)."""
 
     class Meta:
         model = OfferDetail
@@ -67,11 +68,11 @@ class OfferListSerializer(OfferRetrieveSerializer):
 
 
 class OfferCreateUpdateSerializer(serializers.ModelSerializer):
-    """Serialisiert das Anlegen eines Offers samt seiner drei Details.
+    """Serializes creating an offer together with its three details.
 
-    Nimmt im Request genau drei verschachtelte Details entgegen und legt
-    sie zusammen mit dem Offer in einer Transaktion an (atomar). Die
-    Antwort enthält das Offer mit allen drei Details als vollen Objekten.
+    Accepts exactly three nested details in the request and creates them
+    together with the offer in a single atomic transaction. The response
+    contains the offer with all three details as full objects.
     """
 
     details = OfferDetailSerializer(many=True)
@@ -81,13 +82,15 @@ class OfferCreateUpdateSerializer(serializers.ModelSerializer):
         fields = ['id', 'title', 'image', 'description', 'details']
 
     def validate_details(self, value):
-        """Erzwingt NUR beim Anlegen genau 3 Details (PATCH darf weniger schicken)."""
+        """Enforce exactly 3 details ONLY on create (PATCH may send fewer)."""
         if self.instance is None and len(value) != 3:
-            raise serializers.ValidationError('Ein Offer muss genau 3 Details enthalten.')
+            raise serializers.ValidationError(
+                'An offer must contain exactly 3 details.'
+            )
         return value
 
     def create(self, validated_data):
-        """Legt Offer und seine drei Details in einer Transaktion an."""
+        """Create the offer and its three details in a single transaction."""
         details_data = validated_data.pop('details')
         with transaction.atomic():
             offer = Offer.objects.create(**validated_data)
@@ -96,7 +99,7 @@ class OfferCreateUpdateSerializer(serializers.ModelSerializer):
         return offer
 
     def update(self, instance, validated_data):
-        """Aktualisiert Offer-Felder und – falls vorhanden – die passenden Details."""
+        """Update offer fields and — if provided — the matching details."""
         details_data = validated_data.pop('details', None)
         self._apply_fields(instance, validated_data)
         instance.save()
@@ -105,12 +108,12 @@ class OfferCreateUpdateSerializer(serializers.ModelSerializer):
         return instance
 
     def _apply_fields(self, obj, data):
-        """Setzt die uebergebenen Felder auf dem Objekt (ohne zu speichern)."""
+        """Set the given fields on the object (without saving)."""
         for attr, value in data.items():
             setattr(obj, attr, value)
 
     def _update_details(self, offer, details_data):
-        """Aktualisiert je Detail das Bestands-Detail mit gleichem offer_type (in place)."""
+        """Update each existing detail in place by matching offer_type."""
         for detail_data in details_data:
             detail = offer.details.get(offer_type=detail_data['offer_type'])
             self._apply_fields(detail, detail_data)

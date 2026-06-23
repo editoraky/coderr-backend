@@ -21,7 +21,9 @@ class BaseInfoView(APIView):
         business_count = Profile.objects.filter(user__type='business').count()
         data = {
             'review_count': Review.objects.count(),
-            'average_rating': round(average, 1) if average is not None else 0.0,
+            'average_rating': (
+                round(average, 1) if average is not None else 0.0
+            ),
             'business_profile_count': business_count,
             'offer_count': Offer.objects.count(),
         }
