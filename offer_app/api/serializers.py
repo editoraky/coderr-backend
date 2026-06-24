@@ -82,11 +82,17 @@ class OfferCreateUpdateSerializer(serializers.ModelSerializer):
         fields = ['id', 'title', 'image', 'description', 'details']
 
     def validate_details(self, value):
-        """Enforce exactly 3 details ONLY on create (PATCH may send fewer)."""
+        """3 details required on create; offer_type per detail on update."""
         if self.instance is None and len(value) != 3:
             raise serializers.ValidationError(
                 'An offer must contain exactly 3 details.'
             )
+        if self.instance is not None:
+            for detail in value:
+                if not detail.get('offer_type'):
+                    raise serializers.ValidationError(
+                        'Each detail must include offer_type to identify it.'
+                    )
         return value
 
     def create(self, validated_data):

@@ -701,3 +701,10 @@ class OfferUpdateDeleteEndpointTests(APITestCase):
         url = reverse('offer-detail', args=[999999])
         response = self.client.delete(url)
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_patch_detail_without_offer_type_returns_400(self):
+        """A detail without offer_type cannot be matched -> 400, not 500."""
+        self._authenticate(self.owner_token)
+        payload = {'details': [{'title': 'Basic neu', 'price': 999}]}
+        response = self.client.patch(self.url, payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
